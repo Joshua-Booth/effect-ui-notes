@@ -39,6 +39,6 @@ Note: Effect UI is new and marked unstable, so its API may change under this cod
 
 ## Licence
 
-[0BSD](./LICENSE). The skills in `.claude/skills/` that come from other repos keep their own licences, listed in [THIRD-PARTY-LICENSES.md](./.claude/skills/THIRD-PARTY-LICENSES.md).
+[0BSD](./LICENSE), apart from the [downloaded skills](./.claude/skills/THIRD-PARTY-LICENSES.md).
 
 [mise]: https://mise.jdx.dev/
