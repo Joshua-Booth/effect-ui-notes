@@ -1,0 +1,51 @@
+{
+  "$description": "Applied on top of dark.tokens.json when the system asks for more contrast.",
+  "color": {
+    "$type": "color",
+    "surface": {
+      "default": {
+        "$value": "{palette.gray.1000}"
+      }
+    },
+    "text": {
+      "default": {
+        "$value": "{palette.gray.0}"
+      },
+      "muted": {
+        "$value": "{palette.gray.200}"
+      },
+      "danger": {
+        "$value": "{palette.red.300}"
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "{palette.gray.400}"
+      },
+      "control": {
+        "$value": "{palette.gray.300}"
+      }
+    },
+    "focus": {
+      "$value": "{palette.blue.300}"
+    }
+  },
+  "control": {
+    "$type": "dimension",
+    "borderWidth": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "focus": {
+    "$type": "dimension",
+    "width": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    }
+  }
+}

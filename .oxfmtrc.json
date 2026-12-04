@@ -1,0 +1,61 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "trailingComma": "es5",
+  "printWidth": 80,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "src/shared/db/migrations/**",
+    ".impeccable/**",
+    ".data/**",
+    ".verify/**",
+    ".stryker-tmp/**",
+    "reports/**",
+    ".claude/skills/feature-sliced-design/**",
+    ".claude/skills/i18next-localization/**",
+    ".claude/skills/playwright-cli/**",
+    ".claude/skills/i18n-best-practices/**"
+  ],
+  "sortImports": {
+    "newlinesBetween": true,
+    "customGroups": [
+      {
+        "groupName": "fsd-app",
+        "elementNamePattern": ["#app/**"]
+      },
+      {
+        "groupName": "fsd-pages",
+        "elementNamePattern": ["#pages/**"]
+      },
+      {
+        "groupName": "fsd-widgets",
+        "elementNamePattern": ["#widgets/**"]
+      },
+      {
+        "groupName": "fsd-features",
+        "elementNamePattern": ["#features/**"]
+      },
+      {
+        "groupName": "fsd-entities",
+        "elementNamePattern": ["#entities/**"]
+      },
+      {
+        "groupName": "fsd-shared",
+        "elementNamePattern": ["#shared/**"]
+      }
+    ],
+    "groups": [
+      "type-import",
+      ["value-builtin", "value-external"],
+      "fsd-app",
+      "fsd-pages",
+      "fsd-widgets",
+      "fsd-features",
+      "fsd-entities",
+      "fsd-shared",
+      ["value-parent", "value-sibling", "value-index"],
+      "side_effect",
+      "unknown"
+    ]
+  }
+}

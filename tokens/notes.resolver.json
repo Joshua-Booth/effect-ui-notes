@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/resolver.json",
+  "version": "2025.10",
+  "name": "Notes",
+  "description": "Design tokens for the notes app. pnpm tokens turns these into src/shared/ui/tokens.stylex.ts.",
+  "sets": {
+    "foundation": {
+      "sources": [
+        {
+          "$ref": "palette.tokens.json"
+        },
+        {
+          "$ref": "base.tokens.json"
+        }
+      ]
+    }
+  },
+  "modifiers": {
+    "theme": {
+      "description": "Light and dark follow the system colour scheme. The more-contrast themes follow prefers-contrast: more.",
+      "contexts": {
+        "light": [
+          {
+            "$ref": "light.tokens.json"
+          }
+        ],
+        "dark": [
+          {
+            "$ref": "light.tokens.json"
+          },
+          {
+            "$ref": "dark.tokens.json"
+          }
+        ],
+        "light-more-contrast": [
+          {
+            "$ref": "light.tokens.json"
+          },
+          {
+            "$ref": "light-more-contrast.tokens.json"
+          }
+        ],
+        "dark-more-contrast": [
+          {
+            "$ref": "light.tokens.json"
+          },
+          {
+            "$ref": "dark.tokens.json"
+          },
+          {
+            "$ref": "dark-more-contrast.tokens.json"
+          }
+        ]
+      },
+      "default": "light"
+    }
+  },
+  "resolutionOrder": [
+    {
+      "$ref": "#/sets/foundation"
+    },
+    {
+      "$ref": "#/modifiers/theme"
+    }
+  ]
+}

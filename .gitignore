@@ -1,0 +1,29 @@
+node_modules/
+dist/
+storybook-static/
+*.tsbuildinfo
+
+# Local data and tool output
+.data/
+.verify/
+.stryker-tmp/
+reports/
+coverage/
+__screenshots__/
+.playwright-cli/
+.impeccable/*.cache.json
+*.log
+
+# Secrets and personal settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+.DS_Store
+
+# The global gitignore leaves out .vscode/ and all of .claude/ but
+# settings.json. This project keeps its editor settings and its skills; the
+# drizzle skill links into node_modules and its own .gitignore leaves it out.
+!/.vscode/
+!/.claude/skills/

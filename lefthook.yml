@@ -1,0 +1,29 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: format
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: css
+      glob: "*.{css,html}"
+      run: pnpm exec stylelint --fix {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob:
+        - "src/**/*.ts"
+        - ".storybook/**/*.ts"
+        - "tokens/**/*.ts"
+        - "lint/**/*.ts"
+        - "e2e/**/*.ts"
+        - "vite.config.ts"
+        - "drizzle.config.ts"
+        - "oxlint.config.ts"
+        - "playwright.config.ts"
+      run: pnpm exec oxlint --type-aware --deny-warnings {staged_files}
+    - name: spell
+      run: pnpm exec cspell --no-progress --no-summary --no-must-find-files {staged_files}
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}

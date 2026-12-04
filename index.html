@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Write, edit and save your notes." />
+    <!-- No icon yet. An empty one stops the browser asking for /favicon.ico, which 404s. -->
+    <link rel="icon" href="data:," />
+    <title>Notes</title>
+  </head>
+  <body>
+    <noscript>
+      <p
+        style="
+          max-width: 32rem;
+          margin: 4rem auto;
+          padding: 0 1.5rem;
+          font:
+            1rem/1.5 system-ui,
+            sans-serif;
+        "
+      >
+        Notes needs JavaScript to load your notes. Turn it on in your browser's
+        settings, then reload this page.
+      </p>
+    </noscript>
+    <div id="app"></div>
+    <script type="module" src="/src/app/entrypoint/browser.ts"></script>
+  </body>
+</html>

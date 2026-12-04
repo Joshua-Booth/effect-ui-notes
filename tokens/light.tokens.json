@@ -1,0 +1,208 @@
+{
+  "$description": "Colour roles. Each role's contrast rule lives here; the other themes only change values.",
+  "color": {
+    "$type": "color",
+    "surface": {
+      "default": {
+        "$value": "{palette.gray.0}",
+        "$description": "Page and field background."
+      },
+      "subtle": {
+        "$value": "{palette.gray.100}",
+        "$description": "Hover and secondary button background."
+      },
+      "warning": {
+        "$value": "{palette.amber.50}",
+        "$description": "Background of a warning, such as a save conflict."
+      },
+      "emphasis": {
+        "$value": "{palette.gray.900}",
+        "$description": "Primary button background."
+      }
+    },
+    "overlay": {
+      "hover": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4431, 0.4431, 0.4784],
+          "hex": "#71717a",
+          "alpha": 0.1
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        },
+        "$description": "Under the pointer."
+      },
+      "pressed": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4431, 0.4431, 0.4784],
+          "hex": "#71717a",
+          "alpha": 0.15
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        },
+        "$description": "Pressed, or showing the menu it opened."
+      },
+      "$description": "See-through hover and pressed tints, painted over a control's own background, so they show on a filled control, the current tag, and a button on a hovered row."
+    },
+    "shadow": {
+      "popover": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0, 0, 0],
+          "hex": "#000000",
+          "alpha": 0.16
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        },
+        "$description": "Under a menu or a list of suggestions."
+      },
+      "tooltip": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0, 0, 0],
+          "hex": "#000000",
+          "alpha": 0.24
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        },
+        "$description": "Under a tooltip."
+      },
+      "$description": "See-through shadows that lift a popup off the page."
+    },
+    "text": {
+      "default": {
+        "$value": "{palette.gray.950}",
+        "$description": "Body text, headings and labels.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 4.5,
+            "moreContrastMinimum": 7,
+            "against": [
+              "{color.surface.default}",
+              "{color.surface.subtle}",
+              "{color.surface.warning}"
+            ]
+          }
+        }
+      },
+      "muted": {
+        "$value": "{palette.gray.600}",
+        "$description": "Secondary text: hints, timestamps, excerpts.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 4.5,
+            "moreContrastMinimum": 7,
+            "against": [
+              "{color.surface.default}",
+              "{color.surface.subtle}",
+              "{color.surface.warning}"
+            ]
+          }
+        }
+      },
+      "danger": {
+        "$value": "{palette.red.700}",
+        "$description": "Error messages.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 4.5,
+            "moreContrastMinimum": 7,
+            "against": [
+              "{color.surface.default}",
+              "{color.surface.subtle}",
+              "{color.surface.warning}"
+            ]
+          }
+        }
+      },
+      "onEmphasis": {
+        "$value": "{palette.gray.50}",
+        "$description": "Text on color.surface.emphasis.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 4.5,
+            "moreContrastMinimum": 7,
+            "against": ["{color.surface.emphasis}"]
+          }
+        }
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "{palette.gray.200}",
+        "$description": "Dividers and card edges. The layout never relies on them.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        }
+      },
+      "control": {
+        "$value": "{palette.gray.500}",
+        "$description": "Edge of an input, which shows where to click or type.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 3,
+            "against": ["{color.surface.default}", "{color.surface.subtle}"]
+          }
+        }
+      },
+      "danger": {
+        "$value": "{color.text.danger}",
+        "$description": "Edge of an input with an error.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 3,
+            "against": ["{color.surface.default}", "{color.surface.subtle}"]
+          }
+        }
+      },
+      "warning": {
+        "$value": "{palette.amber.600}",
+        "$description": "Edge of a warning.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 3,
+            "against": ["{color.surface.default}"]
+          }
+        }
+      }
+    },
+    "focus": {
+      "$value": "{palette.blue.600}",
+      "$description": "Focus outline.",
+      "$extensions": {
+        "nz.joshuabooth.contrast": {
+          "minimum": 3,
+          "against": [
+            "{color.surface.default}",
+            "{color.surface.subtle}",
+            "{color.surface.warning}"
+          ]
+        }
+      }
+    },
+    "skeleton": {
+      "$value": "{palette.gray.200}",
+      "$description": "Loading placeholder shapes, hidden from screen readers.",
+      "$extensions": {
+        "nz.joshuabooth.contrast": {
+          "decorative": true
+        }
+      }
+    }
+  }
+}

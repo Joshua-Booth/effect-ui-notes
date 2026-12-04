@@ -1,0 +1,49 @@
+{
+  "$description": "Applied on top of light.tokens.json when the system asks for more contrast.",
+  "color": {
+    "$type": "color",
+    "text": {
+      "default": {
+        "$value": "{palette.gray.1000}"
+      },
+      "muted": {
+        "$value": "{palette.gray.800}"
+      },
+      "danger": {
+        "$value": "{palette.red.800}"
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "{palette.gray.500}"
+      },
+      "control": {
+        "$value": "{palette.gray.950}"
+      },
+      "warning": {
+        "$value": "{palette.amber.700}"
+      }
+    },
+    "focus": {
+      "$value": "{palette.blue.700}"
+    }
+  },
+  "control": {
+    "$type": "dimension",
+    "borderWidth": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    }
+  },
+  "focus": {
+    "$type": "dimension",
+    "width": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "default": {
+        "$value": "{palette.gray.950}"
+      },
+      "subtle": {
+        "$value": "{palette.gray.900}"
+      },
+      "warning": {
+        "$value": "{palette.stone.900}"
+      },
+      "emphasis": {
+        "$value": "{palette.gray.50}"
+      }
+    },
+    "overlay": {
+      "hover": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4431, 0.4431, 0.4784],
+          "hex": "#71717a",
+          "alpha": 0.2
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        }
+      },
+      "pressed": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4431, 0.4431, 0.4784],
+          "hex": "#71717a",
+          "alpha": 0.25
+        },
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "decorative": true
+          }
+        }
+      }
+    },
+    "text": {
+      "default": {
+        "$value": "{palette.gray.50}"
+      },
+      "muted": {
+        "$value": "{palette.gray.400}"
+      },
+      "danger": {
+        "$value": "{palette.red.400}"
+      },
+      "onEmphasis": {
+        "$value": "{palette.gray.900}"
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "{palette.gray.800}"
+      },
+      "control": {
+        "$value": "{palette.gray.500}"
+      },
+      "warning": {
+        "$value": "{palette.amber.500}"
+      }
+    },
+    "focus": {
+      "$value": "{palette.blue.400}"
+    },
+    "skeleton": {
+      "$value": "{palette.gray.800}"
+    }
+  }
+}

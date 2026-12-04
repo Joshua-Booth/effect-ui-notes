@@ -1,0 +1,37 @@
+{
+  "skills": {
+    "feature-sliced-design": {
+      "commit": "5e95aaebb84541742686e56352b7569acf4306f1",
+      "computedHash": "1e0cac31c1e579545f055b6585ada1a3d75ee5ed91052addc6e9a49ec63d674b",
+      "installMode": "copy",
+      "skillPath": "feature-sliced-design/SKILL.md",
+      "source": "feature-sliced/skills",
+      "sourceType": "github"
+    },
+    "i18n-best-practices": {
+      "commit": "b37816ac9ed08e2943764191044c6446504a7d8b",
+      "computedHash": "c6a2e03ea9a20f8f3addb5d402af08d07128d6686f22cbd7424b9e79b2aa78bd",
+      "installMode": "copy",
+      "skillPath": "skills/i18n-best-practices/SKILL.md",
+      "source": "i18next/i18n-best-practices",
+      "sourceType": "github"
+    },
+    "i18next-localization": {
+      "commit": "6c5ef33fb2b39afbfc22af9c763bc9e8aefa8567",
+      "computedHash": "1744c29c2965612b2e7563544a2a2bf9ed2f5f6b07c21b2ebd3d7e21091f1719",
+      "installMode": "copy",
+      "skillPath": "skills/i18next-localization/SKILL.md",
+      "source": "i18next/i18next-cli",
+      "sourceType": "github"
+    },
+    "playwright-cli": {
+      "commit": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2",
+      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66",
+      "installMode": "copy",
+      "skillPath": "skills/playwright-cli/SKILL.md",
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
