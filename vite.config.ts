@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 
 import { DevToolsVite } from "@effect/ui-devtools/node";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
@@ -6,6 +6,9 @@ import stylex from "@stylexjs/unplugin";
 import { playwright } from "@vitest/browser-playwright";
 import { Features } from "lightningcss";
 import { execFile } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { createServer } from "node:net";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
   defineConfig,
@@ -49,6 +52,53 @@ const designTokens = (): Plugin => ({
   },
 });
 
+const portFree = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const probe = createServer()
+      .once("error", () => resolve(false))
+      .listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+  });
+
+const waitForPort = async (port: number, tries = 60): Promise<void> => {
+  if (tries === 0 || (await portFree(port))) return;
+  await setTimeout(50);
+  return waitForPort(port, tries - 1);
+};
+
+// Vite builds the new server before it closes the old one, so a restart's
+// DevTools server would find the port still taken and give up. The plugin
+// stops its server when the HTTP server emits "close", so it gets its own
+// signal instead, which fires as a restart begins.
+// The plugin's own type for the server leaves out restart().
+const restartable = (
+  server: DevToolsVite.DevServer
+): server is DevToolsVite.DevServer & Pick<ViteDevServer, "restart"> =>
+  "restart" in server;
+
+const devTools = (port: number): DevToolsVite.Plugin => {
+  const plugin = DevToolsVite.plugin({
+    port,
+    dispatch: true,
+    workbench: { cases: "/src/**/*.cases.ts" },
+  });
+  return {
+    ...plugin,
+    configureServer: (server) => {
+      const stop = new EventEmitter();
+      server.httpServer?.once("close", () => stop.emit("close"));
+      if (restartable(server)) {
+        const restart = server.restart.bind(server);
+        server.restart = async (forceOptimize) => {
+          stop.emit("close");
+          await waitForPort(port);
+          return restart(forceOptimize);
+        };
+      }
+      plugin.configureServer({ ...server, httpServer: stop });
+    },
+  };
+};
+
 const inStorybook = process.env.STORYBOOK === "true";
 const mutating = process.env.STRYKER === "true";
 
@@ -90,16 +140,10 @@ export default defineConfig({
         ),
       },
     }),
-    // Storybook and Stryker would race `pnpm dev` for the DevTools port. After
-    // an edit here, Vite restarts and the new plugin can lose the port to the
-    // old one ("could not start ... EADDRINUSE"): restart `pnpm dev`.
+    // Storybook and Stryker would race `pnpm dev` for the DevTools port.
     !inStorybook &&
       !mutating &&
-      DevToolsVite.plugin({
-        port: Number(process.env.DEVTOOLS_PORT ?? 4774),
-        dispatch: true,
-        workbench: { cases: "/src/**/*.cases.ts" },
-      }),
+      devTools(Number(process.env.DEVTOOLS_PORT ?? 4774)),
   ],
   server: {
     port: 5173,
