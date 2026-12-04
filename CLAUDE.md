@@ -14,23 +14,23 @@ Use these, not the web. `ui.effect.website` and the archived `effect-ui` repo de
 
 Run through mise so the pinned Node and pnpm are used: `mise exec -- pnpm <script>`.
 
-| Command                           | What it does                                                                                                                       |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                        | API on :4000 (`node --watch`) and Vite on :5173, which proxies `/api`                                                              |
-| `pnpm format`                     | Format everything with oxfmt, sorting imports by FSD layer                                                                         |
-| `pnpm check`                      | Format check, tokens check, typecheck (with Effect diagnostics), oxlint, Steiger, stylelint, spell check, knip, unit tests         |
-| `pnpm check:all`                  | `check`, then every story as a test in headless Chromium, then the e2e tests                                                       |
-| `pnpm test` / `pnpm test:browser` | Unit tests only / browser tests only                                                                                               |
-| `pnpm e2e`                        | Playwright end-to-end tests in `e2e/`, against a fresh production build, its own API and an empty database                         |
-| `pnpm lint:css`                   | stylelint over `base.css` and the `<style>` blocks in HTML files. StyleX styles are TypeScript, which stylelint can't read         |
-| `pnpm audit:deps`                 | Fails on any high or critical advisory in the installed packages. Not part of `check`, because it needs the network                |
-| `pnpm knip`                       | Unused files, exports and dependencies                                                                                             |
-| `pnpm spell`                      | Spell check with cspell in British and US English. Add real words to `words` in `cspell.json`                                      |
-| `pnpm mutate`                     | Mutation testing with Stryker over the logic (`model/`, `shared/lib`, the pseudo-locale, the token resolver). Fails under 90%      |
-| `pnpm storybook`                  | Storybook on :6006. It also serves Storybook's MCP server at `/mcp` (in `.mcp.json`), which finds, links and tests stories         |
-| `pnpm tokens`                     | Regenerate `src/shared/ui/tokens.stylex.ts` and `themes.ts` from `tokens/`. `pnpm dev` does it when a `.tokens.json` file is saved |
-| `pnpm db:generate`                | Write a migration after changing `src/shared/db/schema.ts`                                                                         |
-| `pnpm db:reset`                   | Delete the local database in `.data/`                                                                                              |
+| Command                           | What it does                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                        | API on :4000 (`node --watch`) and Vite on :5173, which proxies `/api`                                                                                         |
+| `pnpm format`                     | Format everything with oxfmt, sorting imports by FSD layer                                                                                                    |
+| `pnpm check`                      | Format check, tokens check, typecheck (with Effect diagnostics), oxlint, Steiger, stylelint, spell check, knip, unit tests                                    |
+| `pnpm check:all`                  | `check`, then every story as a test in headless Chromium, then the e2e tests                                                                                  |
+| `pnpm test` / `pnpm test:browser` | Unit tests only / browser tests only                                                                                                                          |
+| `pnpm e2e`                        | Playwright end-to-end tests in `e2e/`, against a fresh production build, its own API and a database of sample notes. It also retakes the README's screenshots |
+| `pnpm lint:css`                   | stylelint over `base.css` and the `<style>` blocks in HTML files. StyleX styles are TypeScript, which stylelint can't read                                    |
+| `pnpm audit:deps`                 | Fails on any high or critical advisory in the installed packages. Not part of `check`, because it needs the network                                           |
+| `pnpm knip`                       | Unused files, exports and dependencies                                                                                                                        |
+| `pnpm spell`                      | Spell check with cspell in British and US English. Add real words to `words` in `cspell.json`                                                                 |
+| `pnpm mutate`                     | Mutation testing with Stryker over the logic (`model/`, `shared/lib`, the pseudo-locale, the token resolver). Fails under 90%                                 |
+| `pnpm storybook`                  | Storybook on :6006. It also serves Storybook's MCP server at `/mcp` (in `.mcp.json`), which finds, links and tests stories                                    |
+| `pnpm tokens`                     | Regenerate `src/shared/ui/tokens.stylex.ts` and `themes.ts` from `tokens/`. `pnpm dev` does it when a `.tokens.json` file is saved                            |
+| `pnpm db:generate`                | Write a migration after changing `src/shared/db/schema.ts`                                                                                                    |
+| `pnpm db:reset`                   | Delete the local database in `.data/`                                                                                                                         |
 
 Run `pnpm format`, then `pnpm check`, before saying a change is done. Run `pnpm check:all` when a view changed. Run `pnpm mutate` after changing logic in `model/` or `tokens/resolver.ts`; it reports to `reports/mutation/index.html`.
 
@@ -147,7 +147,7 @@ Pick the cheapest test that can fail for the right reason:
 7. **Server** (`src/app/api-routes/__tests__/*.server.test.ts`): `HttpApiTest` with the real handlers on in-memory PGlite.
 8. **Contrast** (`tokens/__tests__/contrast.test.ts`): every colour pair the tokens declare, in every theme.
 9. **Lint rules** (`lint/__tests__/*.test.ts`): oxlint's `RuleTester` from `oxlint/plugins-dev`, run by Vitest with the unit tests. Take the cases from real code in the app, and check that a rule reports where an `oxlint-disable-next-line` can reach it.
-10. **End to end** (`e2e/*.e2e.ts`): Playwright against the production build, served by `vite preview` on free ports with its own API and a database in a temporary folder, so it never touches `pnpm dev`. Only what needs the whole stack: saving through the real server and reloading, leaving with real navigation and history, deleting and Undo, `localStorage`, axe on whole pages in all four themes, and no layout shift while pages load. The tests run at once against one database, so each names what it makes with the `unique` fixture and never relies on the rest of the list. Traces of failures go to `reports/e2e/`.
+10. **End to end** (`e2e/*.e2e.ts`): Playwright against the production build, served by `vite preview` on free ports with its own API and a database in a temporary folder, so it never touches `pnpm dev`. Only what needs the whole stack: saving through the real server and reloading, leaving with real navigation and history, deleting and Undo, `localStorage`, axe on whole pages in all four themes, and no layout shift while pages load. The tests run at once against one database, so each names what it makes with the `unique` fixture and never relies on the rest of the list. Traces of failures go to `reports/e2e/`. The `readme` project runs first, while the database holds only the sample notes, and writes `docs/screenshot-light.png` and `docs/screenshot-dark.png`. They come out the same on every run, so a changed image in `git status` means the list looks different. Commit it with the change.
 
 Both Story and Scene refuse to move on while a Command or event is unacknowledged. Use `expectExact(...)`, `resolve(...)`, `emitted(...)` and `keepPending(...)`, and resolve every Command before the test ends.
 

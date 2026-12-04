@@ -44,9 +44,23 @@ export default defineConfig({
     trace: "retain-on-failure",
     contextOptions: { reducedMotion: "reduce" },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  // The production build, as users get it, against its own API and an
-  // empty database. Nothing here touches `pnpm dev` or `.data/`.
+  // `readme` runs first, while the database holds only the sample notes, and
+  // photographs the app for the README.
+  projects: [
+    {
+      name: "readme",
+      testMatch: "readme-screenshot.e2e.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "chromium",
+      testIgnore: "readme-screenshot.e2e.ts",
+      dependencies: ["readme"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+  // The production build, as users get it, against its own API and a
+  // database of sample notes. Nothing here touches `pnpm dev` or `.data/`.
   webServer: [
     {
       command: `${node} src/app/entrypoint/node.server.ts`,
@@ -54,6 +68,7 @@ export default defineConfig({
         API_PORT: api,
         DATA_DIR: process.env.E2E_DATA_DIR,
         FAKE_LATENCY_MS: "0",
+        SAMPLE_NOTES: "true",
       },
       url: `http://127.0.0.1:${api}/api/notes`,
     },

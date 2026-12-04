@@ -2,6 +2,11 @@
 
 A small notes app for trying out Effect UI, the UI library in Effect 4.2. Effect runs the whole stack, from the server to the views, so a typed error goes from the database to the screen.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png" />
+  <img alt="The list of notes, with tags in a sidebar and two pinned notes at the top" src="docs/screenshot-light.png" />
+</picture>
+
 ## Stack
 
 - Effect UI for the views, and Effect's HttpApi for the server and its typed client
