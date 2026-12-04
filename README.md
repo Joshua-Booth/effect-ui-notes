@@ -35,7 +35,7 @@ pnpm check:all
 
 `CLAUDE.md` has the rest: every command, the layout rules, the tests and the gotchas.
 
-Note: Effect UI is new and marked unstable, so its API may change under this code.
+Note: Effect UI is unstable, so its API may change.
 
 ## Licence
 
