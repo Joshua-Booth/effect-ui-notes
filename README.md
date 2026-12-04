@@ -27,7 +27,7 @@ pnpm install
 pnpm dev
 ```
 
-The app runs at `http://localhost:5173`, with the API on port 4000. It keeps its data in `.data/pglite`, and adds a few sample notes when that's empty.
+The app runs at `http://localhost:5173`, with the API on port 4000.
 
 ## Check it
 
