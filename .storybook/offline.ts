@@ -12,8 +12,3 @@ export const offlineBrowser = () => {
     window.dispatchEvent(new Event("online"));
   };
 };
-
-// The host reports the connection just after the first render, so a story
-// waits for that before it checks what an offline page shows.
-export const connectionReported = () =>
-  new Promise((resolve) => setTimeout(resolve, 0));

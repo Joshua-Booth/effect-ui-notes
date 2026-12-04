@@ -111,6 +111,9 @@ const storybook: TestProjectInlineConfiguration = {
   ],
   test: {
     name: "storybook",
+    // Story files share one page, so files run side by side take each other's
+    // hover, focus and storage, and fail when the machine is busy.
+    fileParallelism: false,
     browser: {
       enabled: true,
       headless: true,

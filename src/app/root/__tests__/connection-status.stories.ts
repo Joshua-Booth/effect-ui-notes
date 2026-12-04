@@ -1,9 +1,9 @@
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { ConnectionStatusCases } from "./connection-status.cases.ts";
 
 import { fromCase } from "#.storybook/cases";
-import { connectionReported, offlineBrowser } from "#.storybook/offline";
+import { offlineBrowser } from "#.storybook/offline";
 import preview from "#.storybook/preview";
 
 const meta = preview.meta({ title: "app/root/ConnectionStatus" });
@@ -32,9 +32,10 @@ Online.test(
 Offline.test(
   "says the connection is gone and what that means",
   async ({ canvas }) => {
-    await connectionReported();
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "You're offline. Changes can't be saved until you reconnect."
+    await waitFor(() =>
+      expect(canvas.getByRole("status")).toHaveTextContent(
+        "You're offline. Changes can't be saved until you reconnect."
+      )
     );
   }
 );
@@ -42,10 +43,11 @@ Offline.test(
 OfflineOnAPhone.test(
   "keeps only the short line on a phone, and the rest for screen readers",
   async ({ canvas }) => {
-    await connectionReported();
     const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent(
-      "You're offline. Changes can't be saved until you reconnect."
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        "You're offline. Changes can't be saved until you reconnect."
+      )
     );
     const detail = canvas.getByText(
       "Changes can't be saved until you reconnect."

@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 import { AppCases } from "./app.cases.ts";
 
 import { fromCase } from "#.storybook/cases";
-import { connectionReported, offlineBrowser } from "#.storybook/offline";
+import { offlineBrowser } from "#.storybook/offline";
 import { defaultViewport } from "#.storybook/overflow";
 import preview from "#.storybook/preview";
 
@@ -212,10 +212,9 @@ Index.test("declares the page's language and direction", async () => {
 OfflineInALongerLanguage.test(
   "wraps a long offline notice inside the header instead of running past it",
   async ({ canvas }) => {
-    await connectionReported();
     const header = canvas.getByRole("banner");
     const status = within(header).getByRole("status");
-    await expect(status).not.toHaveTextContent(/^$/);
+    await waitFor(() => expect(status).not.toHaveTextContent(/^$/));
     await page.viewport(641, defaultViewport.height);
     header.style.width = "420px";
     try {

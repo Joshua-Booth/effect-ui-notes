@@ -3,7 +3,7 @@ import { expect, waitFor } from "storybook/test";
 import { NoteEditorCases, theirs } from "./note-editor.cases.ts";
 
 import { fromCase } from "#.storybook/cases";
-import { connectionReported, offlineBrowser } from "#.storybook/offline";
+import { offlineBrowser } from "#.storybook/offline";
 import preview from "#.storybook/preview";
 
 const meta = preview.meta({ title: "pages/note/NoteEditor" });
@@ -117,9 +117,10 @@ LeavePrompt.test(
 Offline.test(
   "says an offline change will save once back online, without a problem to fix",
   async ({ canvas, canvasElement }) => {
-    await connectionReported();
-    await expect(saveStatus(canvasElement)).toHaveTextContent(
-      "Offline. Saves when you're back online."
+    await waitFor(() =>
+      expect(saveStatus(canvasElement)).toHaveTextContent(
+        "Offline. Saves when you're back online."
+      )
     );
     await expect(canvas.queryByRole("alert")).toBeNull();
     await expect(canvas.getByRole("button", { name: "Save" })).toBeEnabled();
