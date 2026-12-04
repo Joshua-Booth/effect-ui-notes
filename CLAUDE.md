@@ -34,7 +34,7 @@ Run through mise so the pinned Node and pnpm are used: `mise exec -- pnpm <scrip
 
 Run `pnpm format`, then `pnpm check`, before saying a change is done. Run `pnpm check:all` when a view changed. Run `pnpm mutate` after changing logic in `model/` or `tokens/resolver.ts`; it reports to `reports/mutation/index.html`.
 
-The dev API delays every request by 300–900ms (`FAKE_LATENCY_MS`, default 600) so loading and saving states are visible. Start with `FAKE_LATENCY_MS=0 pnpm dev` to turn it off. Tests never go through it. `API_PORT`, `DATA_DIR` and `DEVTOOLS_PORT` move the API, its database folder and the DevTools server, which is how the verify skill runs a second copy.
+The dev API delays every request by 300–900ms (`FAKE_LATENCY_MS`, default 600) so loading and saving states are visible. Start with `FAKE_LATENCY_MS=0 pnpm dev` to turn it off. Tests never go through it. `pnpm dev` also sets `SAMPLE_NOTES=true`, which adds a few notes when the database is empty. `API_PORT`, `DATA_DIR` and `DEVTOOLS_PORT` move the API, its database folder and the DevTools server, which is how the verify skill runs a second copy.
 
 ## Layout
 
