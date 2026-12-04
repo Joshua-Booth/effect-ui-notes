@@ -319,9 +319,11 @@ export const NoteEditor = NoteEditorNoDeps.pipe(
 );
 
 const forcedColors = "@media (forced-colors: active)";
-// How far a field's focus ring reaches past its edge: its width plus offset.
-const ring = `calc(${focus.width} + 1px)`;
-const fade = `calc(${space.lg} - ${ring})`;
+const formGap = space.lg;
+const ruleWidth = "1px";
+const fieldOutlineOffset = "1px";
+const focusRingReach = `calc(${focus.width} + ${fieldOutlineOffset})`;
+const fadeHeight = `calc(${formGap} - ${focusRingReach})`;
 
 const statusChange = stylex.keyframes({
   from: { opacity: 0.4, transform: "translateY(2px)" },
@@ -337,7 +339,7 @@ const styles = stylex.create({
   form: {
     display: "flex",
     flexDirection: "column",
-    gap: space.lg,
+    gap: formGap,
     outline: "none",
   },
   saveBar: {
@@ -347,44 +349,40 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.md,
     paddingTop: {
-      default: `calc(${space.md} + 1px)`,
+      default: `calc(${space.md} + ${ruleWidth})`,
       [forcedColors]: space.md,
     },
     paddingBottom: space.md,
-    borderTopWidth: { default: 0, [forcedColors]: 1 },
+    borderTopWidth: { default: 0, [forcedColors]: ruleWidth },
     borderTopStyle: "solid",
     borderTopColor: color.border,
     backgroundColor: color.surface,
   },
-  // The fade and the bar's background are one image behind the bar's
-  // contents, so fractional zoom can't round a sliver of the form between
-  // them. Its outset covers a field's focus ring beside the bar without
-  // widening the page. It fills the form's gap below a focus ring, so it only
-  // covers the form while the bar is stuck over it. In forced colours it's
-  // plain Canvas beside the bar, under its border, kept so every engine
-  // still draws it.
   saveFade: {
+    // Firefox skips border-image in forced colours unless the element opts out.
     forcedColorAdjust: "none",
     position: "absolute",
     zIndex: -1,
-    top: { default: `calc(-1 * ${fade})`, [forcedColors]: 0 },
+    top: { default: `calc(-1 * ${fadeHeight})`, [forcedColors]: 0 },
+    // At fractional zoom, browsers can round two touching boxes to different
+    // device pixels and leave a gap between them.
     bottom: 0,
     insetInline: 0,
     borderImageSource: {
-      default: `linear-gradient(to bottom, transparent, ${color.surface} ${fade})`,
+      default: `linear-gradient(to bottom, transparent, ${color.surface} ${fadeHeight})`,
       [forcedColors]: "linear-gradient(Canvas, Canvas)",
     },
     borderImageSlice: "0 fill",
-    borderImageOutset: `0 ${ring}`,
+    // border-image-outset paints outside the box without adding scroll overflow.
+    borderImageOutset: `0 ${focusRingReach}`,
     pointerEvents: "none",
   },
-  // On the fade's opaque end, so rounding it can only show the bar.
   saveRule: {
     display: { default: null, [forcedColors]: "none" },
     position: "absolute",
     top: 0,
     insetInline: 0,
-    height: 1,
+    height: ruleWidth,
     backgroundColor: color.border,
   },
   status: {
