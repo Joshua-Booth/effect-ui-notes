@@ -3,7 +3,7 @@ import { defineNamespace } from "#shared/i18n";
 export const en = {
   documentTitle: "All notes",
   documentTitleTagged: "Tagged {{tag}}",
-  heading: "Notes",
+  heading: "All notes",
   headingTagged: "Notes tagged “{{tag}}”",
   tagOptions: "Tag options",
   actionsTip: "Actions",

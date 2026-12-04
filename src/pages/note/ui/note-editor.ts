@@ -7,7 +7,7 @@ import { titleProblem, titleProblemText } from "#entities/note";
 import { TagColors } from "#entities/tag";
 
 import { Note } from "#shared/api";
-import { color, fontSize, space } from "#shared/tokens.stylex";
+import { color, focus, fontSize, space } from "#shared/tokens.stylex";
 import { pendingButton, sx, TextAreaField, TextField } from "#shared/ui";
 
 import { SaveNote } from "../api/save-note.ts";
@@ -202,7 +202,9 @@ const saveBar = (h: H, model: NoteEditorModel) =>
       pending: model.saving,
       unavailable: !canSave(model),
     }).attr("type", "submit"),
-    statusLine(h, saveStatus(model))
+    statusLine(h, saveStatus(model)),
+    h.div.attr("aria-hidden", "true").class(sx(styles.saveFade)),
+    h.div.attr("aria-hidden", "true").class(sx(styles.saveRule))
   );
 
 const editForm = (h: H, model: NoteEditorModel, colors: TagColors) =>
@@ -316,6 +318,11 @@ export const NoteEditor = NoteEditorNoDeps.pipe(
   Component.provide(SaveNote.layer)
 );
 
+const forcedColors = "@media (forced-colors: active)";
+// How far a field's focus ring reaches past its edge: its width plus offset.
+const ring = `calc(${focus.width} + 1px)`;
+const fade = `calc(${space.lg} - ${ring})`;
+
 const statusChange = stylex.keyframes({
   from: { opacity: 0.4, transform: "translateY(2px)" },
   to: { opacity: 1, transform: "none" },
@@ -339,11 +346,46 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: space.md,
-    paddingBlock: space.md,
-    borderTopWidth: 1,
+    paddingTop: {
+      default: `calc(${space.md} + 1px)`,
+      [forcedColors]: space.md,
+    },
+    paddingBottom: space.md,
+    borderTopWidth: { default: 0, [forcedColors]: 1 },
     borderTopStyle: "solid",
     borderTopColor: color.border,
     backgroundColor: color.surface,
+  },
+  // The fade and the bar's background are one image behind the bar's
+  // contents, so fractional zoom can't round a sliver of the form between
+  // them. Its outset covers a field's focus ring beside the bar without
+  // widening the page. It fills the form's gap below a focus ring, so it only
+  // covers the form while the bar is stuck over it. In forced colours it's
+  // plain Canvas beside the bar, under its border, kept so every engine
+  // still draws it.
+  saveFade: {
+    forcedColorAdjust: "none",
+    position: "absolute",
+    zIndex: -1,
+    top: { default: `calc(-1 * ${fade})`, [forcedColors]: 0 },
+    bottom: 0,
+    insetInline: 0,
+    borderImageSource: {
+      default: `linear-gradient(to bottom, transparent, ${color.surface} ${fade})`,
+      [forcedColors]: "linear-gradient(Canvas, Canvas)",
+    },
+    borderImageSlice: "0 fill",
+    borderImageOutset: `0 ${ring}`,
+    pointerEvents: "none",
+  },
+  // On the fade's opaque end, so rounding it can only show the bar.
+  saveRule: {
+    display: { default: null, [forcedColors]: "none" },
+    position: "absolute",
+    top: 0,
+    insetInline: 0,
+    height: 1,
+    backgroundColor: color.border,
   },
   status: {
     margin: 0,
