@@ -2,5 +2,6 @@
   "attribution": {
     "pr": "",
     "sessionUrl": false
-  }
+  },
+  "enabledMcpjsonServers": ["effect-ui", "storybook"]
 }
