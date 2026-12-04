@@ -1,21 +1,7 @@
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - "@effect/platform-node-shared@4.2.0"
-  - "@effect/platform-node@4.2.0"
-  - "@effect/sql-pglite@4.2.0"
-  - effect@4.2.0
-  - "@effect/ui-devtools@4.2.0"
-  - "@effect/vitest@4.2.0"
-  - "@storybook/addon-a11y@11.0.2"
-  - "@storybook/addon-vitest@11.0.2"
-  - "@storybook/builder-vite@11.0.2"
-  - "@storybook/html-vite@11.0.2"
-  - "@storybook/html@11.0.2"
-  - "@storybook/addon-mcp@11.0.2"
-  - storybook@11.0.2
+# pnpm 12 waits a day before it installs a new release. This project doesn't.
+minimumReleaseAge: 0
 permissions:
-  drizzle-kit:
-    skills: true
   lefthook:
     build: false

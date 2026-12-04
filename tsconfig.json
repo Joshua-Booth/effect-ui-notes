@@ -28,5 +28,6 @@
       }
     ]
   },
+  // TypeScript skips dot folders, so ".storybook" alone would include nothing.
   "include": ["src", ".storybook/*.ts", "tokens", "lint", "e2e", "*.ts"]
 }

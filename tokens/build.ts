@@ -118,6 +118,8 @@ export const generate = () => {
     paths.some((path) => standard.get(path) !== more.get(path))
   );
   const themeName = (name: string) => `${name}MoreContrast`;
+  // StyleX rejects createTheme unless its result is assigned straight to a
+  // const, so this writes one const per token group.
   const overrides = changedGroups
     .map(
       ([name, paths]) =>

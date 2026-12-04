@@ -30,7 +30,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/types": "^21.3.0",
-    "@effect/tsgo": "0.74.1",
+    "@effect/tsgo": "0.74.4",
     "@effect/ui-devtools": "4.2.0",
     "@effect/vitest": "4.2.0",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
@@ -98,6 +98,7 @@
     "check": "pnpm format:check && pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm lint:fsd && pnpm lint:css && pnpm spell && pnpm knip && pnpm test",
     "check:all": "pnpm check && pnpm test:browser && pnpm e2e",
     "e2e": "playwright test",
+    "verify": "node scripts/verify.mjs",
     "db:generate": "drizzle-kit generate",
     "db:reset": "rm -rf .data",
     "prepare": "effect-tsgo patch --typescript --oxlint && lefthook install"

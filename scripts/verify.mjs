@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Launches, drives and tears down an isolated copy of the notes app.
-// Every command except `launch` takes `--run <id>`. See ../SKILL.md.
+// Launches, drives and tears down an isolated copy of the notes app, on its
+// own ports, database and browser, so it never touches the user's `pnpm dev`.
+// `pnpm verify` with no command prints how to use it.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -17,7 +18,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runsDir = join(root, ".verify", "runs");
 
 const [command, ...rest] = process.argv.slice(2);
@@ -676,7 +677,7 @@ const commands = {
       params: {
         protocolVersion: "2025-06-18",
         capabilities: {},
-        clientInfo: { name: "verify-notes", version: "1" },
+        clientInfo: { name: "pnpm-verify", version: "1" },
       },
     });
     await post(
@@ -769,10 +770,37 @@ const commands = {
   },
 };
 
+const usage = `usage: pnpm verify <command> [--run <id>] ...
+
+Starts a private copy of the app (API, Vite, PGlite, headless Chromium) on free
+ports, drives it as a user would and keeps the evidence in .verify/runs/<id>/.
+Write the whole command each time: no shell variables or functions.
+
+  launch [--latency <ms>] [--scheme dark|light] [--contrast more]
+         [--forced-colors] [--reduced-motion reduce]
+                        Prints the run ID first and READY last. Default latency 600ms
+  doctor --run <id>     Checks every process, the API and the app shell. Run it first when stuck
+  seed --run <id>       Adds "Groceries" (tag shopping) and "Reading list", and prints their IDs
+  cleanup --run <id>    Stops this run's processes and keeps artifacts/. Run it after every run
+  prune [--keep 5]      Deletes old runs' evidence
+
+  browser open <path> | click | fill --value <v> | type --value <v> | press --key <k>
+          expect [--text <t>] | expect-gone | text | value | url | wait --ms <n>
+          snapshot --path <f> | screenshot --path <f> [--pad <px>]
+          emulate [--scheme ..] [--viewport 390x844] | media | style [--props a,b]
+          network --offline | --online
+                        Find elements with --role and --name (exact) or --name-has.
+                        Paths are relative to the run's artifacts/
+  api <METHOD> <path> ['<json>'] [--save <f>]   Calls /api as a second client
+  api-stop / api-start [--latency <ms>]         Takes the API away and brings it back
+  mcp <tool|list> ['<json>'] [--save <f>]       Calls the Effect UI DevTools MCP server,
+                        such as find_instances, get_state, get_chain
+
+Prove side effects with a second view, such as api GET after a save, and never
+make a check pass through mcp or the database.`;
+
 if (!commands[command]) {
-  console.log(
-    "usage: verify.mjs <launch|doctor|seed|browser|api|mcp|api-stop|api-start|cleanup|prune> [--run <id>] ..."
-  );
+  console.log(usage);
   process.exit(command ? 1 : 0);
 }
 await commands[command]();

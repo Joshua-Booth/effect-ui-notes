@@ -23,6 +23,8 @@ export default {
   ],
   reporters: ["clear-text", "progress", "html"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
+  // Keeps results for files it no longer mutates: after changing `mutate`,
+  // delete reports/stryker-incremental.json.
   incremental: true,
   incrementalFile: "reports/stryker-incremental.json",
   thresholds: { high: 95, low: 90, break: 90 },

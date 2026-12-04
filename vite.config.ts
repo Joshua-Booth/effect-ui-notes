@@ -90,6 +90,9 @@ export default defineConfig({
         ),
       },
     }),
+    // Storybook and Stryker would race `pnpm dev` for the DevTools port. After
+    // an edit here, Vite restarts and the new plugin can lose the port to the
+    // old one ("could not start ... EADDRINUSE"): restart `pnpm dev`.
     !inStorybook &&
       !mutating &&
       DevToolsVite.plugin({

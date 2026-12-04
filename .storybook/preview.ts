@@ -17,7 +17,14 @@ const themeOf = (globals: Record<string, unknown>): Theme => ({
 export default definePreview({
   addons: [a11y(), vitest()],
   parameters: {
-    a11y: { test: "error" },
+    a11y: {
+      test: "error",
+      // Off in axe by default: a name must hold the visible text, so voice
+      // control users can say what they see.
+      config: {
+        rules: [{ id: "label-content-name-mismatch", enabled: true }],
+      },
+    },
   },
   globalTypes: {
     scheme: {

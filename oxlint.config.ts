@@ -23,6 +23,8 @@ const storybookRules = (name: string): Rules => {
 };
 
 export default defineConfig({
+  // oxlint resolves jsPlugins relative to this file, so they only load from
+  // the project's own config.
   jsPlugins: [
     "@stylexjs/eslint-plugin",
     "eslint-plugin-sonarjs",
@@ -74,6 +76,7 @@ export default defineConfig({
     ...errors([
       "ui/icon-button-tip",
       "ui/literal-copy-keys",
+      "ui/no-hover-background",
       "ui/no-title-attribute",
       "ui/style-tokens",
       "ui/tests-folder",
@@ -116,6 +119,13 @@ export default defineConfig({
                   "Components never call Notes. Do I/O through a Command.Service in the slice's api/ or a Query.Service in shared/api/queries/.",
               },
             ],
+            patterns: [
+              {
+                group: ["*.css"],
+                message:
+                  "Style with StyleX. The one hand-written stylesheet is src/shared/ui/base.css.",
+              },
+            ],
           },
         ],
       },
@@ -146,9 +156,94 @@ export default defineConfig({
       },
     },
     {
+      files: [
+        "src/pages/**",
+        "src/widgets/**",
+        "src/features/**",
+        "src/entities/**",
+        "src/shared/**",
+      ],
+      rules: {
+        "eslint/no-restricted-globals": [
+          "error",
+          {
+            name: "document",
+            message:
+              "Style state through the kit's data attributes and the Model, never by reading the DOM. Only app/ touches document, as FocusOutOfSidebar does.",
+          },
+          {
+            name: "window",
+            message:
+              "Read the browser through an Effect service or a Subscription, never window. Only app/ touches it.",
+          },
+        ],
+      },
+    },
+    {
+      files: [
+        "src/pages/**",
+        "src/widgets/**",
+        "src/features/**",
+        "src/entities/**",
+      ],
+      rules: {
+        "eslint/no-restricted-properties": [
+          "error",
+          ...[
+            "catch",
+            "catchCause",
+            "catchFilter",
+            "catchIf",
+            "orElseSucceed",
+            "ignore",
+            "ignoreCause",
+          ].map((property) => ({
+            object: "Effect",
+            property,
+            message:
+              "Map each typed error with Match.valueTags or SaveProblem.match, so a new error in the contract fails to compile until this view handles it.",
+          })),
+          {
+            object: "Match",
+            property: "orElse",
+            message:
+              "Handle every case with Match.valueTags, so a new error in the contract fails to compile until this view handles it.",
+          },
+        ],
+      },
+    },
+    {
+      // The one place a background takes :hover, for every control.
+      files: ["src/shared/ui/states.ts"],
+      rules: { "ui/no-hover-background": "off" },
+    },
+    {
+      // The one hand-written stylesheet, loaded with the design system.
+      files: ["src/shared/ui/index.ts"],
+      rules: { "eslint/no-restricted-imports": "off" },
+    },
+    {
+      files: ["vite.config.ts"],
+      rules: {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["./tokens/*", "./tokens/**"],
+                message:
+                  "Run the token generator as a child process. A file vite.config imports becomes a config dependency, and every edit to it restarts Vite.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["**/__tests__/**"],
       rules: {
         "eslint/max-nested-callbacks": ["error", { max: 5 }],
+        "eslint/no-restricted-globals": "off",
         "security/detect-non-literal-regexp": "off",
       },
     },

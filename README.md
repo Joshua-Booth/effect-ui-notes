@@ -42,6 +42,6 @@ Note: Effect UI is unstable, so its API may change.
 
 ## Licence
 
-[0BSD](./LICENSE), apart from the [downloaded skills](./.claude/skills/THIRD-PARTY-LICENSES.md).
+[0BSD](./LICENSE).
 
 [mise]: https://mise.jdx.dev/

@@ -68,11 +68,17 @@ describe("colour contrast", () => {
     const missing = [...rules]
       .filter(([path, rule]) => !path.startsWith("color.surface.") && !rule)
       .map(([path]) => path);
-    expect(missing).toEqual([]);
+    expect(
+      missing,
+      'Give each colour a $extensions["nz.joshuabooth.contrast"] rule naming the surfaces it must stand out against, or "decorative": true if nothing depends on seeing it'
+    ).toEqual([]);
   });
 
   it.each(cases)("$name", ({ ratio, minimum, alpha }) => {
-    expect(alpha).toBe(1);
+    expect(
+      alpha,
+      'A colour with alpha can only be "decorative": contrast needs an opaque colour to measure'
+    ).toBe(1);
     expect(
       ratio,
       `${ratio.toFixed(2)}:1 is below ${minimum}:1`

@@ -10,11 +10,7 @@
     ".data/**",
     ".verify/**",
     ".stryker-tmp/**",
-    "reports/**",
-    ".claude/skills/feature-sliced-design/**",
-    ".claude/skills/i18next-localization/**",
-    ".claude/skills/playwright-cli/**",
-    ".claude/skills/i18n-best-practices/**"
+    "reports/**"
   ],
   "sortImports": {
     "newlinesBetween": true,

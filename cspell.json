@@ -22,8 +22,7 @@
     ".storybook/**/*.ts",
     "lint/**/*.ts",
     "e2e/**/*.ts",
-    ".claude/skills/verify-notes/**/*.{md,mjs}",
-    ".claude/rules/*.md",
+    "scripts/*.mjs",
     "docs/**/*.html",
     "*.{md,ts,mjs,json,toml,yml}"
   ],
@@ -32,12 +31,7 @@
     "pnpm-lock.yaml",
     "src/shared/ui/tokens.stylex.ts",
     "src/shared/ui/themes.ts",
-    "skills-lock.json",
     "src/shared/db/migrations/**",
-    ".claude/skills/feature-sliced-design/**",
-    ".claude/skills/i18next-localization/**",
-    ".claude/skills/playwright-cli/**",
-    ".claude/skills/i18n-best-practices/**",
     ".vscode/extensions.json"
   ],
   "words": [
