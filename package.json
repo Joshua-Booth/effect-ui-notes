@@ -1,6 +1,7 @@
 {
   "name": "effect-ui-notes",
   "private": true,
+  "license": "0BSD",
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "imports": {
