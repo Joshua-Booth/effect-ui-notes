@@ -23,7 +23,9 @@ __screenshots__/
 .DS_Store
 
 # The global gitignore leaves out .vscode/ and all of .claude/ but
-# settings.json. This project keeps its editor settings and its skills; the
-# drizzle skill links into node_modules and its own .gitignore leaves it out.
+# settings.json. This project keeps its editor settings, its skills and its
+# rules; the drizzle skill links into node_modules and its own .gitignore
+# leaves it out.
 !/.vscode/
 !/.claude/skills/
+!/.claude/rules/

@@ -76,6 +76,7 @@ export default defineConfig({
       "ui/literal-copy-keys",
       "ui/no-title-attribute",
       "ui/style-tokens",
+      "ui/tests-folder",
     ]),
 
     ...errors([
@@ -101,6 +102,49 @@ export default defineConfig({
     ],
   },
   overrides: [
+    {
+      files: ["src/**/ui/*.ts"],
+      rules: {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "#shared/api",
+                importNames: ["Notes"],
+                message:
+                  "Components never call Notes. Do I/O through a Command.Service in the slice's api/ or a Query.Service in shared/api/queries/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/**/model/*.ts"],
+      rules: {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "#shared/i18n",
+                allowTypeImports: true,
+                message:
+                  'model/ never produces words. Return a code such as "tooLong", and turn it into text in ui/.',
+              },
+            ],
+            patterns: [
+              {
+                group: ["../ui/*", "**/copy.ts"],
+                message:
+                  'model/ never produces words. Return a code such as "tooLong", and turn it into text in ui/.',
+              },
+            ],
+          },
+        ],
+      },
+    },
     {
       files: ["**/__tests__/**"],
       rules: {

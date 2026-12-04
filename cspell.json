@@ -23,6 +23,7 @@
     "lint/**/*.ts",
     "e2e/**/*.ts",
     ".claude/skills/verify-notes/**/*.{md,mjs}",
+    ".claude/rules/*.md",
     "docs/**/*.html",
     "*.{md,ts,mjs,json,toml,yml}"
   ],

@@ -113,6 +113,8 @@ Old runs' evidence piles up in `.verify/runs/`. Once you've reported a run, run 
 
 `scripts/verify.mjs` is the only helper. Run it with no command for usage. It keeps each run's ports, process IDs and folders in `.verify/runs/<id>/state.json`.
 
+A run's API doesn't restart when server code changes. Run `api-stop`, then `api-start`.
+
 ## Feature map
 
 `features/README.md` lists the user-facing features, each with a recipe and the end state that proves it. Read it before driving, and update it when a feature changes.
