@@ -79,10 +79,15 @@ const styles = stylex.create({
   sidebarContent: {
     width: { default: "auto", [wide]: 200 },
   },
+  // As wide as it is beside the open sidebar, so hiding the sidebar moves the
+  // content to the middle without making its lines any longer.
   main: {
     display: "flex",
     flexDirection: "column",
     gap: space.xl,
+    justifySelf: "center",
+    width: "100%",
+    maxWidth: 752,
     minWidth: 0,
   },
 });

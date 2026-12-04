@@ -55,6 +55,9 @@
       },
       "onEmphasis": {
         "$value": "{palette.gray.900}"
+      },
+      "onEmphasisMuted": {
+        "$value": "{palette.gray.600}"
       }
     },
     "border": {

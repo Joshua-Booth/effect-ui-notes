@@ -5,6 +5,8 @@ export const en = {
   titleTemplate: "{{title}} · Notes",
   skipToContent: "Skip to content",
   sidebar: "Sidebar",
+  sidebarShortcut: "Ctrl+\\",
+  sidebarShortcutApple: "⌘\\",
   notifications: "Notifications",
   dismiss: "Dismiss",
   offline: "You're offline.",

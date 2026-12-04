@@ -37,27 +37,76 @@ const sidebarToggle = { name: "Sidebar" };
 const tagNav = { name: "Notes by tag" };
 
 Index.test(
-  "hides the sidebar and gives its room to the list, then brings it back",
-  async ({ canvas, userEvent }) =>
-    atWidth(1024, async () => {
-      const toggle = await canvas.findByRole("button", sidebarToggle);
-      const nav = await canvas.findByRole("navigation", tagNav);
-      const list = await canvas.findByRole("list", { name: "All notes" });
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await expect(nav).toBeVisible();
+  "hides the sidebar and moves the list to the middle at the same width, then brings it back",
+  async ({ canvas, userEvent }) => {
+    const toggle = await canvas.findByRole("button", sidebarToggle);
+    const nav = await canvas.findByRole("navigation", tagNav);
+    const list = await canvas.findByRole("list", { name: "All notes" });
+    const room = canvas.getByRole("main").getBoundingClientRect();
+    const width = list.getBoundingClientRect().width;
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(nav).toBeVisible();
 
-      await userEvent.click(toggle);
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await waitFor(() => expect(nav).not.toBeVisible());
-      await expect(list.getBoundingClientRect().left).toBeCloseTo(
-        toggle.getBoundingClientRect().left,
-        0
-      );
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(nav).not.toBeVisible());
+    await waitFor(async () => {
+      const box = list.getBoundingClientRect();
+      await expect(box.width).toBeCloseTo(width, 0);
+      await expect(box.left - room.left).toBeCloseTo(room.right - box.right, 0);
+    });
 
-      await userEvent.click(toggle);
-      await waitFor(() => expect(nav).toBeVisible());
-      await expect(toggle).toHaveFocus();
-    })
+    await userEvent.click(toggle);
+    await waitFor(() => expect(nav).toBeVisible());
+    await expect(toggle).toHaveFocus();
+  }
+);
+
+Note.test(
+  "hides and shows the sidebar with ⌘\\ or Ctrl+\\ while typing, without typing a backslash",
+  async ({ canvas, userEvent }) => {
+    const toggle = await canvas.findByRole("button", sidebarToggle);
+    const body = await canvas.findByRole("textbox", { name: "Note" });
+    const text = (body as HTMLTextAreaElement).value;
+    await userEvent.click(body);
+
+    await userEvent.keyboard("{Meta>}\\{/Meta}");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(body).toHaveFocus();
+
+    await userEvent.keyboard("{Control>}\\{/Control}");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(body).toHaveValue(text);
+  }
+);
+
+Index.test(
+  "moves focus to the Sidebar button when the shortcut hides the sidebar around it",
+  async ({ canvas, userEvent }) => {
+    const tag = await canvas.findByRole("link", { name: "shopping, 1 note" });
+    tag.focus();
+    await userEvent.keyboard("{Meta>}\\{/Meta}");
+    const toggle = canvas.getByRole("button", sidebarToggle);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveFocus();
+  }
+);
+
+Index.test(
+  "shows the shortcut in the Sidebar button's tooltip, and names it for screen readers",
+  async ({ canvas, userEvent }) => {
+    const toggle = await canvas.findByRole("button", sidebarToggle);
+    await expect(toggle).toHaveAttribute("aria-keyshortcuts", "Meta+\\");
+    await userEvent.hover(toggle);
+    await waitFor(() =>
+      expect(
+        canvas
+          .queryAllByText("Sidebar")
+          .filter((tip) => tip.checkVisibility())
+          .map((tip) => tip.textContent)
+      ).toEqual(["Sidebar⌘\\"])
+    );
+  }
 );
 
 SidebarClosed.test(

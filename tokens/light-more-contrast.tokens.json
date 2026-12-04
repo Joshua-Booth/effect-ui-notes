@@ -11,6 +11,9 @@
       },
       "danger": {
         "$value": "{palette.red.800}"
+      },
+      "onEmphasisMuted": {
+        "$value": "{palette.gray.300}"
       }
     },
     "border": {

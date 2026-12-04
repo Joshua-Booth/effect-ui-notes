@@ -138,6 +138,17 @@
             "against": ["{color.surface.emphasis}"]
           }
         }
+      },
+      "onEmphasisMuted": {
+        "$value": "{palette.gray.400}",
+        "$description": "Secondary text on color.surface.emphasis, like the shortcut in a tooltip.",
+        "$extensions": {
+          "nz.joshuabooth.contrast": {
+            "minimum": 4.5,
+            "moreContrastMinimum": 7,
+            "against": ["{color.surface.emphasis}"]
+          }
+        }
       }
     },
     "border": {

@@ -17,6 +17,7 @@ import { sx } from "./sx.ts";
 
 export interface Tip<M> {
   readonly text: string;
+  readonly shortcut?: string;
   readonly open: boolean;
   readonly onOpen: () => M;
   readonly onClose: () => M;
@@ -25,15 +26,19 @@ export interface Tip<M> {
 type Parts = Component.Headless.Parts<typeof Tooltip>;
 export type TipTrigger = Parts["trigger"];
 
-// The text is the start of the trigger's own accessible name, so screen
-// readers, which already read that name, skip it.
-const popup = <M>(h: Html.H<M>, parts: Parts, text: string) =>
+// The text is the start of the trigger's own accessible name, and the
+// trigger's aria-keyshortcuts names its shortcut, so screen readers skip both.
+const popup = <M>(h: Html.H<M>, parts: Parts, tip: Tip<M>) =>
   parts
     .positioner(h.div.class(sx(popover.positioner)))
     .children(
       parts
         .popup(h.div.attr("aria-hidden", "true").class(sx(styles.popup)))
-        .children(text)
+        .children(
+          tip.text,
+          tip.shortcut !== undefined &&
+            h.kbd.class(sx(styles.shortcut)).children(tip.shortcut)
+        )
     );
 
 // Draw any other kit component that shares the trigger, such as a Menu,
@@ -52,7 +57,7 @@ export const tipped = <M>(
       RequestedOpen: () => tip.onOpen(),
       RequestedClose: () => tip.onClose(),
     },
-    view: (parts) => view(parts.trigger, popup(h, parts, tip.text)),
+    view: (parts) => view(parts.trigger, popup(h, parts, tip)),
   });
 
 export const withTip = <M>(
@@ -94,5 +99,11 @@ const styles = stylex.create({
     transitionProperty: "opacity",
     transitionDuration: "120ms",
     transitionTimingFunction: "ease-out",
+  },
+  shortcut: {
+    marginInlineStart: space.sm,
+    color: color.textOnEmphasisMuted,
+    fontFamily: "inherit",
+    fontSize: "inherit",
   },
 });

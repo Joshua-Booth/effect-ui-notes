@@ -25,6 +25,7 @@ const colorMoreContrast = stylex.createTheme(color, {
   textMuted: "light-dark(#27272a, #e4e4e7)",
   textDanger: "light-dark(#991b1b, #fca5a5)",
   textOnEmphasis: "light-dark(#fafafa, #18181b)",
+  textOnEmphasisMuted: "light-dark(#d4d4d8, #3f3f46)",
   border: "light-dark(#71717a, #a1a1aa)",
   borderControl: "light-dark(#0a0a0a, #d4d4d8)",
   borderDanger: "light-dark(#991b1b, #fca5a5)",

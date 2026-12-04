@@ -65,6 +65,10 @@ export const color = stylex.defineVars({
     "@media (prefers-contrast: more)": "light-dark(#991b1b, #fca5a5)",
   },
   textOnEmphasis: "light-dark(#fafafa, #18181b)",
+  textOnEmphasisMuted: {
+    default: "light-dark(#a1a1aa, #52525b)",
+    "@media (prefers-contrast: more)": "light-dark(#d4d4d8, #3f3f46)",
+  },
   border: {
     default: "light-dark(#e4e4e7, #27272a)",
     "@media (prefers-contrast: more)": "light-dark(#71717a, #a1a1aa)",

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Effect, Schema } from "effect";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
-import { Html, HtmlCommand, HtmlHead } from "effect/ui/html";
+import { Html, HtmlCommand, HtmlHead, HtmlSubscription } from "effect/ui/html";
 import { Toaster } from "effect/ui/kit";
 import { PanelLeft } from "lucide";
 
@@ -43,7 +43,12 @@ import {
 
 import { ConnectionStatus } from "./connection-status.ts";
 import { t } from "./copy.ts";
-import { loadSidebarOpen, SaveSidebar } from "./sidebar.ts";
+import {
+  appleKeyboard,
+  FocusOutOfSidebar,
+  loadSidebarOpen,
+  SaveSidebar,
+} from "./sidebar.ts";
 import { ToastHost } from "./toast-host.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
@@ -80,11 +85,27 @@ type H = Html.H<typeof AppMessage.Type>;
 
 const MainRef = Html.ref("App.main", "main");
 
-type Sidebar = { readonly open: boolean; readonly tip: boolean };
+type Sidebar = {
+  readonly open: boolean;
+  readonly tip: boolean;
+  readonly appleKeys: boolean;
+};
+
+const toggleSidebarShortcut = HtmlSubscription.shortcuts([
+  {
+    key: "\\",
+    mod: true,
+    whileTyping: true,
+    message: AppMessage.ToggledSidebar(),
+  },
+]);
 
 const sidebarToggle = (h: H, sidebar: Sidebar) => {
   const tip = {
     text: t("sidebar"),
+    shortcut: sidebar.appleKeys
+      ? t("sidebarShortcutApple")
+      : t("sidebarShortcut"),
     open: sidebar.tip,
     onOpen: () => AppMessage.RequestedSidebarTip(),
     onClose: () => AppMessage.ClosedSidebarTip(),
@@ -96,6 +117,7 @@ const sidebarToggle = (h: H, sidebar: Sidebar) => {
         .attr("aria-label", t("sidebar"))
         .attr("aria-expanded", sidebar.open ? "true" : "false")
         .attr("aria-controls", sidebarId)
+        .attr("aria-keyshortcuts", sidebar.appleKeys ? "Meta+\\" : "Control+\\")
         .class(sx(iconButton.root, states.layer, states.iconText, press.root))
         .on("click", AppMessage.ToggledSidebar())
         .children(icon(h, PanelLeft, iconButton.icon))
@@ -149,12 +171,17 @@ const routeView = (h: H, route: AppRoute, deleting: PendingDeletes) =>
 
 export const App = Html.component({
   name: "App",
-  props: Schema.Struct({ route: AppRoute, sidebarOpen: Schema.Boolean }),
+  props: Schema.Struct({
+    route: AppRoute,
+    sidebarOpen: Schema.Boolean,
+    appleKeys: Schema.Boolean,
+  }),
   model: Schema.Struct({
     route: AppRoute,
     deleting: PendingDeletes,
     sidebarOpen: Schema.Boolean,
     sidebarTip: Schema.Boolean,
+    appleKeys: Schema.Boolean,
   }),
   message: AppMessage,
 })
@@ -164,6 +191,7 @@ export const App = Html.component({
       deleting: { notes: [], tags: [] },
       sidebarOpen: $.props.sidebarOpen,
       sidebarTip: false,
+      appleKeys: $.props.appleKeys,
     }),
     update: {
       ChangedRoute: ($, { route }) =>
@@ -217,8 +245,10 @@ export const App = Html.component({
         ),
       ToggledSidebar: ($) => {
         const open = !$.model.sidebarOpen;
+        const save = SaveSidebar.make({ open }).pipe(Command.asNoop);
+        const leave = FocusOutOfSidebar.make({}).pipe(Command.asNoop);
         return $.evolve({ sidebarOpen: open }).run(
-          SaveSidebar.make({ open }).pipe(Command.asNoop)
+          ...(open ? [save] : [save, leave])
         );
       },
       RequestedSidebarTip: ($) => $.evolve({ sidebarTip: true }),
@@ -228,13 +258,14 @@ export const App = Html.component({
       Router.subscription(AppRoute, model.route, (route) =>
         AppMessage.ChangedRoute({ route })
       ),
+      ...(model.route._tag === "NotFound" ? [] : [toggleSidebarShortcut]),
     ],
     head: () => [
       Head.titleTemplate((title) => t("titleTemplate", { title })),
       HtmlHead.lang(currentLocale()),
       HtmlHead.dir(currentDirection()),
     ],
-    view: (h, { route, deleting, sidebarOpen, sidebarTip }) =>
+    view: (h, { route, deleting, sidebarOpen, sidebarTip, appleKeys }) =>
       h.div.class(sx(page.root, styles.shell)).children(
         h.a
           .attr("href", "#main")
@@ -244,7 +275,7 @@ export const App = Html.component({
           h,
           route._tag === "NotFound"
             ? null
-            : { open: sidebarOpen, tip: sidebarTip }
+            : { open: sidebarOpen, tip: sidebarTip, appleKeys }
         ),
         h.main
           .ref(MainRef)
@@ -264,13 +295,20 @@ export const App = Html.component({
       ShowToast.layer,
       UpdateToast.layer,
       SaveSidebar.layer,
+      FocusOutOfSidebar.layer,
     ])
   );
 
-export const appProps = Effect.zipWith(
+export const appProps = Effect.all([
   Router.props(AppRoute),
   loadSidebarOpen,
-  ({ route }, sidebarOpen) => ({ route, sidebarOpen })
+  appleKeyboard,
+]).pipe(
+  Effect.map(([{ route }, sidebarOpen, appleKeys]) => ({
+    route,
+    sidebarOpen,
+    appleKeys,
+  }))
 );
 
 const styles = stylex.create({
