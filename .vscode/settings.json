@@ -9,5 +9,9 @@
   "files.insertFinalNewline": true,
   "files.trimFinalNewlines": true,
   "files.trimTrailingWhitespace": true,
-  "stylelint.validate": ["css", "html"]
+  "stylelint.validate": ["css", "html"],
+  "json.schemaDownload.trustedDomains": {
+    "https://raw.githubusercontent.com/streetsidesoftware/cspell/": true,
+    "https://www.designtokens.org/schemas/": true
+  }
 }
