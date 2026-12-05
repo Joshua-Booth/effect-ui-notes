@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { mkdtempSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,17 +15,19 @@ const freePort = () =>
   });
 
 // Playwright loads this file again in each worker. The first load picks the
-// ports and the database folder, and the workers inherit them through the
-// environment, so every test talks to the same two servers.
+// ports and a folder for the build and the database, and the workers inherit
+// them through the environment, so every test talks to the same two servers.
+// The servers make the folder, so loading the config to list tests leaves
+// nothing behind.
 process.env.E2E_API_PORT ??= await freePort();
 process.env.E2E_WEB_PORT ??= await freePort();
-process.env.E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), "notes-e2e-"));
+process.env.E2E_DIR ??= join(tmpdir(), `notes-e2e-${randomUUID()}`);
 
 const api = process.env.E2E_API_PORT;
 const web = process.env.E2E_WEB_PORT;
 const node = `"${process.execPath}"`;
 const vite = `${node} node_modules/vite/bin/vite.js`;
-const app = "reports/e2e/app";
+const app = `"${join(process.env.E2E_DIR, "app")}"`;
 const baseURL = `http://127.0.0.1:${web}`;
 
 export default defineConfig({
@@ -66,14 +68,17 @@ export default defineConfig({
       command: `${node} src/app/entrypoint/node.server.ts`,
       env: {
         API_PORT: api,
-        DATA_DIR: process.env.E2E_DATA_DIR,
+        DATA_DIR: join(process.env.E2E_DIR, "data"),
         FAKE_LATENCY_MS: "0",
         SAMPLE_NOTES: "true",
       },
       url: `http://127.0.0.1:${api}/api/notes`,
     },
     {
-      command: `${vite} build --outDir ${app} --emptyOutDir --logLevel error && ${vite} preview --outDir ${app} --port ${web} --strictPort --host 127.0.0.1`,
+      // The Playwright extension keeps its servers running between runs, and
+      // Vite refuses a second preview of a project without --bypass-lock.
+      // Each run builds into its own folder, so two runs can't clash.
+      command: `${vite} build --outDir ${app} --emptyOutDir --logLevel error && ${vite} preview --bypass-lock --outDir ${app} --port ${web} --strictPort --host 127.0.0.1`,
       env: { API_PORT: api },
       url: baseURL,
     },

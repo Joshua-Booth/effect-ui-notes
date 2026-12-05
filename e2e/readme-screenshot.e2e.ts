@@ -8,7 +8,7 @@ test.use({ viewport: { width, height }, deviceScaleFactor: 2 });
 for (const scheme of ["light", "dark"] as const) {
   test(`photographs the list of notes for the README, ${scheme}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     await expect(
@@ -27,8 +27,14 @@ for (const scheme of ["light", "dark"] as const) {
           ),
         height
       );
+    // The Playwright extension keeps its servers running between runs, so
+    // the sample notes' ages drift. Only `pnpm e2e` starts them fresh.
+    const file = `screenshot-${scheme}.png`;
     await page.screenshot({
-      path: `docs/screenshot-${scheme}.png`,
+      path:
+        process.env.README_SCREENSHOTS === "true"
+          ? `docs/${file}`
+          : testInfo.outputPath(file),
       clip: { x: 0, y: 0, width, height: Math.ceil(bottom) },
     });
   });

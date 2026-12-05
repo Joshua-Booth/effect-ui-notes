@@ -97,7 +97,7 @@
     "test:browser": "vitest run --project storybook",
     "check": "pnpm format:check && pnpm tokens:check && pnpm typecheck && pnpm lint && pnpm lint:fsd && pnpm lint:css && pnpm spell && pnpm knip && pnpm test",
     "check:all": "pnpm check && pnpm test:browser && pnpm e2e",
-    "e2e": "playwright test",
+    "e2e": "README_SCREENSHOTS=true playwright test",
     "verify": "node scripts/verify.mjs",
     "db:generate": "drizzle-kit generate",
     "db:reset": "rm -rf .data",
