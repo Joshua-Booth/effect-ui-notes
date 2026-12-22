@@ -1,7 +1,6 @@
 import { defineNamespace } from "#shared/i18n";
 
 export const en = {
-  brand: "Notes",
   titleTemplate: "{{title}} · Notes",
   skipToContent: "Skip to content",
   sidebar: "Sidebar",

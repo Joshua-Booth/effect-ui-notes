@@ -206,16 +206,8 @@ const appHeader = (h: H, sidebar: Sidebar | null) =>
   h.header
     .class(sx(styles.header))
     .children(
-      h.div
-        .class(sx(styles.headerInner))
-        .children(
-          sidebar !== null && sidebarToggle(h, sidebar),
-          h.a
-            .attr("href", AppRoute.Index.href())
-            .class(sx(styles.brand))
-            .children(t("brand")),
-          ConnectionStatus(h, { key: "connection" })
-        )
+      sidebar !== null && sidebarToggle(h, sidebar),
+      ConnectionStatus(h, { key: "connection" })
     );
 
 const tagFilter = (tag: string | undefined) => {
@@ -588,29 +580,15 @@ const styles = stylex.create({
     outlineOffset: 2,
   },
   header: {
-    viewTransitionName: "app-header",
-  },
-  headerInner: {
     display: "flex",
     alignItems: "center",
     gap: space.sm,
-    minHeight: 52,
-    paddingInline: { default: space.md, [narrow]: space.lg },
+    paddingBlock: space.sm,
+    paddingInline: space.md,
+    viewTransitionName: "app-header",
   },
   sidebarToggle: {
     display: { default: "inline-flex", [narrow]: "none" },
-  },
-  brand: {
-    flexShrink: 0,
-    color: color.text,
-    fontWeight: 600,
-    textDecoration: "none",
-    borderRadius: radius.sm,
-    outline: {
-      default: "none",
-      ":focus-visible": `${focus.width} solid ${color.focus}`,
-    },
-    outlineOffset: 2,
   },
   main: {
     display: "grid",

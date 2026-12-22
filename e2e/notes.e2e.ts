@@ -1,4 +1,4 @@
-import { expect, noteLink, status, test } from "./fixtures.ts";
+import { allNotesLink, expect, noteLink, status, test } from "./fixtures.ts";
 
 test("creates a note, saves typing by itself, and keeps it after a reload", async ({
   page,
@@ -19,7 +19,7 @@ test("creates a note, saves typing by itself, and keeps it after a reload", asyn
   await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue(
     "Ferry at nine"
   );
-  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await allNotesLink(page).click();
   await expect(
     page.getByRole("link", { name: new RegExp(`^${title} `) })
   ).toContainText("Ferry at nine");
@@ -48,7 +48,7 @@ test("makes one note when a lost create is typed again after a reload", async ({
   await page.reload();
   await create();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
-  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await allNotesLink(page).click();
   await expect(
     page.getByRole("link", { name: new RegExp(`^${title} `) })
   ).toHaveCount(1);
@@ -66,7 +66,7 @@ test("saves a draft on the way out instead of dropping it", async ({
   await page
     .getByRole("textbox", { name: "Note" })
     .fill("Typed just before leaving");
-  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await allNotesLink(page).click();
   await expect(noteLink(page, note)).toContainText("Typed just before leaving");
 
   const saved = await page.request.get(`/api/notes/${note.id}`);
@@ -85,7 +85,7 @@ test("asks before leaving changes it can't save, and stays when asked to", async
   const question = page.getByRole("group", {
     name: "Your changes aren't saved.",
   });
-  const notes = page.getByRole("link", { name: "Notes", exact: true });
+  const notes = allNotesLink(page);
   await page.goto(`/notes/${note.id}`);
   await expect(status(page, "All changes saved")).toBeVisible();
 

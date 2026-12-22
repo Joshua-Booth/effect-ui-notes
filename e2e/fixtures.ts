@@ -58,4 +58,9 @@ export const status = (page: Page, text: string) =>
 export const noteLink = (page: Page, note: Seeded) =>
   page.getByRole("link", { name: new RegExp(`^${note.title} `) });
 
+export const allNotesLink = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Notes by tag" })
+    .getByRole("link", { name: "All notes" });
+
 export { expect } from "@playwright/test";
