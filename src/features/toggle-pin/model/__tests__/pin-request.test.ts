@@ -1,79 +1,100 @@
-import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
-  click,
-  idle,
-  PinRequest,
-  settle,
+  isPinPending,
+  type PendingPins,
+  requestPin,
+  settlePin,
   shownPinned,
 } from "../pin-request.ts";
 
-const pinning = { saving: { sent: true, wanted: true }, failed: false };
-const clickedBack = { saving: { sent: true, wanted: false }, failed: false };
-
-describe("PinRequest", () => {
-  it("survives encoding and decoding with a request on its way", () => {
-    const encoded = Schema.encodeSync(PinRequest)(clickedBack);
-    const decode = Schema.decodeUnknownSync(PinRequest);
-    expect(decode(encoded)).toEqual(clickedBack);
-    expect(() => decode({ ...encoded, saving: { sent: true } })).toThrow();
-  });
-});
+const other = { id: "other", sent: true, wanted: true };
+const pinning: PendingPins = [other, { id: "n1", sent: true, wanted: true }];
+const clickedBack: PendingPins = [
+  other,
+  { id: "n1", sent: true, wanted: false },
+];
+const unpinning: PendingPins = [
+  other,
+  { id: "n1", sent: false, wanted: false },
+];
 
 describe("shownPinned", () => {
   it("shows the last click, or the saved value when nothing is on its way", () => {
-    expect(shownPinned(idle, true)).toBe(true);
-    expect(shownPinned(idle, false)).toBe(false);
-    expect(shownPinned(clickedBack, true)).toBe(false);
+    expect(shownPinned([other], { id: "n1", pinned: true })).toBe(true);
+    expect(shownPinned([other], { id: "n1", pinned: false })).toBe(false);
+    expect(shownPinned(clickedBack, { id: "n1", pinned: true })).toBe(false);
   });
 });
 
-describe("click", () => {
-  it("sends the opposite of the saved value when nothing is on its way", () => {
-    expect(click(idle, false)).toEqual({ request: pinning, send: true });
-    expect(click({ saving: null, failed: true }, true)).toEqual({
-      request: { saving: { sent: false, wanted: false }, failed: false },
-      send: false,
-    });
-  });
-
-  it("only flips what's wanted while a request is on its way", () => {
-    expect(click(pinning, false)).toEqual({ request: clickedBack, send: null });
-    expect(click(clickedBack, false)).toEqual({ request: pinning, send: null });
+describe("isPinPending", () => {
+  it("is true only for a note with a pin on its way", () => {
+    expect(isPinPending(pinning, "n1")).toBe(true);
+    expect(isPinPending([other], "n1")).toBe(false);
   });
 });
 
-describe("settle", () => {
-  it("goes idle once the saved value is the one wanted", () => {
-    expect(settle(pinning, "saved")).toEqual({ request: idle, send: null });
-  });
-
-  it("sends the last click when it differs from what was just saved", () => {
-    expect(settle(clickedBack, "saved")).toEqual({
-      request: { saving: { sent: false, wanted: false }, failed: false },
-      send: false,
+describe("requestPin", () => {
+  it("sends the pin when nothing is on its way for the note", () => {
+    expect(requestPin([other], "n1", true)).toEqual({
+      pins: pinning,
+      send: true,
+      failed: false,
     });
   });
 
-  it("reports a failure only when the last click was the one that failed", () => {
-    expect(settle(pinning, "failed")).toEqual({
-      request: { saving: null, failed: true },
+  it("only changes what's wanted while a request is on its way", () => {
+    expect(requestPin(pinning, "n1", false)).toEqual({
+      pins: clickedBack,
       send: null,
+      failed: false,
     });
-    expect(settle(clickedBack, "failed")).toEqual({
-      request: idle,
+    expect(requestPin(clickedBack, "n1", true).pins).toEqual(pinning);
+  });
+});
+
+describe("settlePin", () => {
+  it("is done once the value it sent is the one wanted", () => {
+    expect(settlePin(pinning, "n1", "saved")).toEqual({
+      pins: [other],
       send: null,
+      failed: false,
+    });
+  });
+
+  it("sends the last click when it isn't what was just sent, landed or not", () => {
+    for (const outcome of ["saved", "failed"] as const) {
+      expect(settlePin(clickedBack, "n1", outcome)).toEqual({
+        pins: unpinning,
+        send: false,
+        failed: false,
+      });
+    }
+  });
+
+  it("reports a failure when the last click is the one that failed", () => {
+    expect(settlePin(pinning, "n1", "failed")).toEqual({
+      pins: [other],
+      send: null,
+      failed: true,
     });
   });
 
   it("stops without a word when the note is gone", () => {
-    expect(settle(pinning, "gone")).toEqual({ request: idle, send: null });
-    expect(settle(clickedBack, "gone")).toEqual({ request: idle, send: null });
+    for (const pins of [pinning, clickedBack]) {
+      expect(settlePin(pins, "n1", "gone")).toEqual({
+        pins: [other],
+        send: null,
+        failed: false,
+      });
+    }
   });
 
-  it("ignores a result when nothing is on its way", () => {
-    expect(settle(idle, "saved")).toEqual({ request: idle, send: null });
-    expect(settle(idle, "failed")).toEqual({ request: idle, send: null });
+  it("ignores an answer when nothing is on its way", () => {
+    expect(settlePin([other], "n1", "failed")).toEqual({
+      pins: [other],
+      send: null,
+      failed: false,
+    });
   });
 });

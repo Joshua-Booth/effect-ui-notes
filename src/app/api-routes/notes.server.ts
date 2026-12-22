@@ -12,7 +12,8 @@ export const NotesHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       list: ({ query }) => repo.list({ tag: query.tag }),
       get: ({ params }) => repo.get(params.id),
-      create: ({ payload }) => repo.create(payload.title, payload.tags),
+      create: ({ payload }) =>
+        repo.create(payload.title, payload.tags, payload.id),
       save: ({ params, payload }) => repo.save(params.id, payload),
       setPinned: ({ params, payload }) =>
         repo.setPinned(params.id, payload.pinned),

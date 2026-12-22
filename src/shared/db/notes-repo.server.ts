@@ -34,7 +34,11 @@ export class NotesRepo extends Context.Service<
       readonly tag?: string | undefined;
     }): Effect.Effect<ReadonlyArray<Note>>;
     get(id: string): Effect.Effect<Note, NoteNotFound>;
-    create(title: string, tags?: ReadonlyArray<string>): Effect.Effect<Note>;
+    create(
+      title: string,
+      tags?: ReadonlyArray<string>,
+      id?: string
+    ): Effect.Effect<Note>;
     save(
       id: string,
       draft: NoteDraft
@@ -93,19 +97,23 @@ export class NotesRepo extends Context.Service<
               Effect.orDie
             ),
         get,
+        // A create sent again with the same id gives back the note the first
+        // one made, so a lost answer can't leave two notes.
         create: Effect.fnUntraced(function* (
           title: string,
-          tags: ReadonlyArray<string> = []
+          tags: ReadonlyArray<string> = [],
+          id: string = crypto.randomUUID()
         ) {
           const now = DateTime.toDateUtc(yield* DateTime.now);
           const [row] = yield* db
             .insert(notes)
             .values({
-              id: crypto.randomUUID(),
+              id,
               title,
               tags: [...normalizeTags(tags)],
               updatedAt: now,
             })
+            .onConflictDoUpdate({ target: notes.id, set: { deletedAt: null } })
             .returning()
             .pipe(Effect.orDie);
           return toNote(row!);
@@ -166,6 +174,8 @@ export class NotesRepo extends Context.Service<
           .groupBy(tagRows.name, tagColors.color)
           .orderBy(sql`${tagRows.name} collate "C"`)
           .pipe(Effect.orDie),
+        // Deleted notes lose the tag and get it back too, so undoing a note's
+        // delete and a tag's delete works in either order.
         deleteTag: Effect.fnUntraced(function* (name: string) {
           const tag = normalizeTag(name);
           const now = DateTime.toDateUtc(yield* DateTime.now);
@@ -176,7 +186,7 @@ export class NotesRepo extends Context.Service<
               version: sql`${notes.version} + 1`,
               updatedAt: now,
             })
-            .where(and(live, arrayContains(notes.tags, [tag])))
+            .where(arrayContains(notes.tags, [tag]))
             .returning({ id: notes.id })
             .pipe(Effect.orDie);
           if (rows.length === 0) {
@@ -196,7 +206,6 @@ export class NotesRepo extends Context.Service<
               .from(notes)
               .where(
                 and(
-                  live,
                   inArray(notes.id, [...ids]),
                   not(arrayContains(notes.tags, [tag])),
                   sql`cardinality(${notes.tags}) < ${noteTagsMax}`

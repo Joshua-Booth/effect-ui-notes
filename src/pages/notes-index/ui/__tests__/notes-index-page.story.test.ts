@@ -23,6 +23,7 @@ describe("NotesIndexPage", () => {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: null,
           deleting: { notes: [], tags: [] },
+          pins: [],
         });
         s.keepPending("tags")
           .loadFailed("notes", unreachable, { waiting: true })
@@ -40,6 +41,7 @@ describe("NotesIndexPage", () => {
       const s = yield* Story.make(NotesIndexPageNoDeps, {
         tag: null,
         deleting: { notes: [], tags: [] },
+        pins: [],
       });
       s.keepPending("notes")
         .keepPending("tags")
@@ -73,6 +75,7 @@ describe("NotesIndexPage", () => {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: null,
           deleting: { notes: [], tags: [] },
+          pins: [],
         });
         s.keepPending("notes")
           .keepPending("tags")
@@ -100,6 +103,7 @@ describe("NotesIndexPage", () => {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: "shopping",
           deleting: { notes: [], tags: [] },
+          pins: [],
         });
         s.keepPending("notes")
           .keepPending("tags")
@@ -107,7 +111,7 @@ describe("NotesIndexPage", () => {
           .expectNone()
           .send(Msg.PickedDeleteTag())
           .send(Msg.ConfirmedDeleteTag())
-          .emitted(Events.RequestedDeleteTag({ tag: "shopping" }))
+          .emitted(Events.RequestedDeleteTag({ tag: "shopping", ids: [] }))
           .expectExact(AppNavigation.Index.replace({ search: {} }))
           .resolve(Router.Replace, "navigated");
         assert.isFalse(s.model.deletingTag);

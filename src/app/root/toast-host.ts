@@ -7,26 +7,55 @@ import { Html } from "effect/ui/html";
 import { ToasterRelay, ToastProvider } from "effect/ui/kit";
 import { X } from "lucide";
 
-import { undoDeleteNote } from "#features/delete-note";
-import { undoDeleteTag } from "#features/delete-tag";
-
 import { color, focus, fontSize, radius, space } from "#shared/tokens.stylex";
-import { icon, iconButton, states, sx, withTip } from "#shared/ui";
+import {
+  icon,
+  iconButton,
+  pendingButton,
+  states,
+  sx,
+  withTip,
+} from "#shared/ui";
 
 import { t } from "./copy.ts";
+import { OfferedUndo } from "./deletions.ts";
 
 const undoTimeout = 8000;
 
 const ToastHostMessage = UiSchema.TaggedEnum({
   RequestedTip: { id: Schema.String },
   ClosedTip: { id: Schema.String },
+  ClickedUndo: { id: Schema.String },
+  Dismissed: { id: Schema.String },
+});
+
+const ToastHostEvents = UiSchema.TaggedEnum({
+  RequestedUndo: { toastId: Schema.String },
+  Dismissed: { toastId: Schema.String },
 });
 
 type H = Html.H<typeof ToastHostMessage.Type>;
 type Parts = Component.Headless.Parts<typeof ToastProvider>;
 
-const action = (h: H, toast: ToastItem) =>
-  undoDeleteNote(h, toast) ?? undoDeleteTag(h, toast);
+interface Shown {
+  readonly undos: ReadonlyArray<OfferedUndo>;
+  readonly tip: string | null;
+}
+
+const undoButton = (
+  h: H,
+  toast: ToastItem,
+  undos: ReadonlyArray<OfferedUndo>
+) => {
+  const undo = undos.find(({ toastId }) => toastId === toast.id);
+  return (
+    undo !== undefined &&
+    pendingButton(h, "secondary", {
+      label: t("undo"),
+      pending: undo.pending,
+    }).on("click", ToastHostMessage.ClickedUndo({ id: toast.id }))
+  );
+};
 
 const description = (h: H, parts: Parts, toast: ToastItem) =>
   parts
@@ -75,7 +104,12 @@ const dismiss = (h: H, parts: Parts, toast: ToastItem, tip: string | null) =>
       .children(icon(h, X, styles.closeIcon))
   );
 
-const toastView = (h: H, parts: Parts, toast: ToastItem, tip: string | null) =>
+const toastView = (
+  h: H,
+  parts: Parts,
+  toast: ToastItem,
+  { undos, tip }: Shown
+) =>
   parts
     .root({
       element: h.div.class(
@@ -85,25 +119,32 @@ const toastView = (h: H, parts: Parts, toast: ToastItem, tip: string | null) =>
     })
     .children(
       text(h, parts, toast),
-      action(h, toast),
+      undoButton(h, toast, undos),
       dismiss(h, parts, toast, tip)
     );
 
 export const ToastHost = Html.component({
   name: "ToastHost",
+  props: Schema.Struct({ undos: Schema.Array(OfferedUndo) }),
   // The toast whose Dismiss tooltip is showing.
   model: Schema.Struct({ tip: Schema.NullOr(Schema.String) }),
   message: ToastHostMessage,
+  events: ToastHostEvents,
 }).make({
   init: () => ({ tip: null }),
   update: {
     RequestedTip: ($, { id }) => $.evolve({ tip: id }),
     ClosedTip: ($, { id }) =>
       $.model.tip === id ? $.evolve({ tip: null }) : $,
+    ClickedUndo: ($, { id }) =>
+      $.emit(ToastHostEvents.RequestedUndo({ toastId: id })),
+    Dismissed: ($, { id }) =>
+      $.emit(ToastHostEvents.Dismissed({ toastId: id })),
   },
   view: (h, { tip }) =>
     ToastProvider(h, {
       props: { timeout: undoTimeout },
+      onEmit: { Dismissed: ({ id }) => ToastHostMessage.Dismissed({ id }) },
       view: (parts) =>
         h.div
           .class(sx(styles.host))
@@ -116,7 +157,9 @@ export const ToastHost = Html.component({
                   .class(sx(styles.viewport))
               )
               .children(
-                parts.toasts.map((toast) => toastView(h, parts, toast, tip))
+                parts.toasts.map((toast) =>
+                  toastView(h, parts, toast, { undos: h.props.undos, tip })
+                )
               )
           ),
     }),

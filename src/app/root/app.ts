@@ -7,27 +7,46 @@ import { PanelLeft } from "lucide";
 
 import { NotFoundPage } from "#pages/not-found";
 import { NotePage } from "#pages/note";
-import { NotesIndexPage, PendingDeletes } from "#pages/notes-index";
+import {
+  NotesIndexPage,
+  type PendingDeletes,
+  SetTagColor,
+  SetTagColorResult,
+  tagColorFailedToast,
+} from "#pages/notes-index";
 
 import {
-  DeleteNote,
-  deleteFailedToast,
   deleteNote,
-  deletedNoteToast,
   deletingNoteToast,
+  restoreNote,
+  SetDeleted,
+  SetDeletedOutcome,
 } from "#features/delete-note";
 import {
   DeleteTag,
   deleteTag,
   DeleteTagResult,
-  deleteTagToasts,
+  RestoreTag,
+  restoreTag,
 } from "#features/delete-tag";
+import {
+  closePinFailedToast,
+  PendingPins,
+  pinFailedToast,
+  PinOutcome,
+  type PinStep,
+  requestPin,
+  SetPinned,
+  setPinned,
+  settlePin,
+} from "#features/toggle-pin";
 
 import { normalizeTag } from "#shared/api";
 import { currentDirection, currentLocale } from "#shared/i18n";
 import { AppRoute } from "#shared/routes";
 import { color, focus, fontSize, radius, space } from "#shared/tokens.stylex";
 import {
+  CloseToast,
   icon,
   iconButton,
   page,
@@ -43,6 +62,23 @@ import {
 
 import { ConnectionStatus } from "./connection-status.ts";
 import { t } from "./copy.ts";
+import { deletionToast } from "./deletion-toasts.ts";
+import {
+  DeletedItem,
+  deletionOf,
+  Deletions,
+  type DeletionStep,
+  dismissDeletion,
+  isDeleting,
+  noDeletions,
+  offeredUndos,
+  pendingDeletes,
+  settleDelete,
+  settleTagDelete,
+  settleUndo,
+  startDelete,
+  startUndo,
+} from "./deletions.ts";
 import {
   appleKeyboard,
   FocusOutOfSidebar,
@@ -54,33 +90,54 @@ import { ToastHost } from "./toast-host.ts";
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   RequestedDelete: { id: Schema.String, title: Schema.String },
-  FinishedDelete: {
-    id: Schema.String,
-    title: Schema.String,
-    failed: Schema.Boolean,
+  FinishedDelete: { toastId: Schema.String, outcome: SetDeletedOutcome },
+  RequestedDeleteTag: { tag: Schema.String, ids: Schema.Array(Schema.String) },
+  FinishedDeleteTag: {
+    tag: Schema.String,
+    toastId: Schema.String,
+    result: DeleteTagResult,
   },
-  RequestedDeleteTag: { tag: Schema.String },
-  FinishedDeleteTag: { tag: Schema.String, result: DeleteTagResult },
+  RequestedUndo: { toastId: Schema.String },
+  FinishedUndo: { toastId: Schema.String, outcome: SetDeletedOutcome },
+  DismissedToast: { toastId: Schema.String },
+  RequestedPin: { id: Schema.String, pinned: Schema.Boolean },
+  FinishedPin: { id: Schema.String, outcome: PinOutcome },
+  RequestedTagColor: {
+    tag: Schema.String,
+    color: Schema.NullOr(Schema.String),
+  },
+  FinishedTagColor: { tag: Schema.String, result: SetTagColorResult },
   ToggledSidebar: {},
   RequestedSidebarTip: {},
   ClosedSidebarTip: {},
 });
 
-const pending =
-  (
-    kind: keyof PendingDeletes,
-    f: (items: ReadonlyArray<string>) => ReadonlyArray<string>
-  ) =>
-  (deleting: PendingDeletes): PendingDeletes => ({
-    ...deleting,
-    [kind]: f(deleting[kind]),
-  });
-
-const without = (item: string) => (items: ReadonlyArray<string>) =>
-  items.filter((other) => other !== item);
-
 const requestedDelete = ({ id, title }: { id: string; title: string }) =>
   AppMessage.RequestedDelete({ id, title });
+
+const requestedPin = ({ id, pinned }: { id: string; pinned: boolean }) =>
+  AppMessage.RequestedPin({ id, pinned });
+
+const pinCommands = (id: string, { send, failed }: PinStep) => [
+  ...(send === null
+    ? []
+    : [
+        setPinned(id, send).pipe(
+          Command.map((outcome) => AppMessage.FinishedPin({ id, outcome }))
+        ),
+      ]),
+  ...(failed ? [pinFailedToast(id).pipe(Command.asNoop)] : []),
+];
+
+const undoDelete = (toastId: string, item: DeletedItem) => {
+  const finished = (outcome: SetDeletedOutcome) =>
+    AppMessage.FinishedUndo({ toastId, outcome });
+  return DeletedItem.match(item, {
+    Note: ({ id }) => restoreNote(id).pipe(Command.map(finished)),
+    Tag: ({ tag, ids }) => restoreTag(tag, ids).pipe(Command.map(finished)),
+  });
+};
+
 type H = Html.H<typeof AppMessage.Type>;
 
 const MainRef = Html.ref("App.main", "main");
@@ -146,30 +203,41 @@ const tagFilter = (tag: string | undefined) => {
   return normalized === "" ? null : normalized;
 };
 
-const routeView = (h: H, route: AppRoute, deleting: PendingDeletes) =>
+interface Pending {
+  readonly deleting: PendingDeletes;
+  readonly pins: PendingPins;
+}
+
+const routeView = (h: H, route: AppRoute, { deleting, pins }: Pending) =>
   AppRoute.match(route, {
     Index: (index) => {
       const tag = tagFilter(index.search.tag);
       return NotesIndexPage(h, {
         key: tag === null ? "index" : `index:${tag}`,
-        props: { tag, deleting },
+        props: { tag, deleting, pins },
         onEmit: {
+          RequestedPin: requestedPin,
           RequestedDelete: requestedDelete,
-          RequestedDeleteTag: ({ tag }) =>
-            AppMessage.RequestedDeleteTag({ tag }),
+          RequestedTagColor: ({ tag, color }) =>
+            AppMessage.RequestedTagColor({ tag, color }),
+          RequestedDeleteTag: ({ tag, ids }) =>
+            AppMessage.RequestedDeleteTag({ tag, ids }),
         },
       });
     },
     Note: (note) =>
       NotePage(h, {
         key: AppRoute.printPath(note),
-        props: { id: note.params.id, tag: tagFilter(note.search.tag) },
-        onEmit: { RequestedDelete: requestedDelete },
+        props: { id: note.params.id, tag: tagFilter(note.search.tag), pins },
+        onEmit: {
+          RequestedDelete: requestedDelete,
+          RequestedPin: requestedPin,
+        },
       }),
     NotFound: () => NotFoundPage(h, { key: "not-found" }),
   });
 
-export const App = Html.component({
+const AppDef = Html.component({
   name: "App",
   props: Schema.Struct({
     route: AppRoute,
@@ -178,126 +246,194 @@ export const App = Html.component({
   }),
   model: Schema.Struct({
     route: AppRoute,
-    deleting: PendingDeletes,
+    deletions: Deletions,
+    pins: PendingPins,
     sidebarOpen: Schema.Boolean,
     sidebarTip: Schema.Boolean,
     appleKeys: Schema.Boolean,
   }),
   message: AppMessage,
-})
-  .make({
-    init: ($) => ({
-      route: $.props.route,
-      deleting: { notes: [], tags: [] },
-      sidebarOpen: $.props.sidebarOpen,
-      sidebarTip: false,
-      appleKeys: $.props.appleKeys,
-    }),
-    update: {
-      ChangedRoute: ($, { route }) =>
-        $.evolve({ route })
-          .run(
-            HtmlCommand.focus(MainRef, () => Component.noop, {
-              preventScroll: true,
-            })
-          )
-          .viewTransition(["navigate"]),
-      // The layout runs deletes, not the page that asked, so one keeps going
-      // and still shows its toast after the page is left.
-      RequestedDelete: ($, { id, title }) =>
-        $.model.deleting.notes.includes(id)
-          ? $.model
-          : $.evolve({ deleting: pending("notes", (ids) => [...ids, id]) }).run(
-              deletingNoteToast(id, title).pipe(Command.asNoop),
-              deleteNote(id).pipe(
-                Command.map((result) =>
-                  AppMessage.FinishedDelete({
-                    id,
-                    title,
-                    failed: result._tag === "FailedDeleteNote",
-                  })
-                )
-              )
-            ),
-      FinishedDelete: ($, { id, title, failed }) =>
-        $.evolve({ deleting: pending("notes", without(id)) }).run(
-          (failed ? deleteFailedToast(id, title) : deletedNoteToast(id)).pipe(
-            Command.asNoop
-          )
-        ),
-      RequestedDeleteTag: ($, { tag }) =>
-        $.model.deleting.tags.includes(tag)
-          ? $.model
-          : $.evolve({
-              deleting: pending("tags", (tags) => [...tags, tag]),
-            }).run(
-              deleteTag(tag).pipe(
-                Command.map((result) =>
-                  AppMessage.FinishedDeleteTag({ tag, result })
-                )
-              )
-            ),
-      FinishedDeleteTag: ($, { tag, result }) =>
-        $.evolve({ deleting: pending("tags", without(tag)) }).run(
-          ...deleteTagToasts(tag, result).map((toast) =>
-            toast.pipe(Command.asNoop)
-          )
-        ),
-      ToggledSidebar: ($) => {
-        const open = !$.model.sidebarOpen;
-        const save = SaveSidebar.make({ open }).pipe(Command.asNoop);
-        const leave = FocusOutOfSidebar.make({}).pipe(Command.asNoop);
-        return $.evolve({ sidebarOpen: open }).run(
-          ...(open ? [save] : [save, leave])
+});
+
+const moveOn = (
+  toastId: string,
+  step: (deletions: Deletions) => DeletionStep
+) =>
+  AppDef.update(($) => {
+    const deletion = deletionOf($.model.deletions, toastId);
+    const { deletions, notice } = step($.model.deletions);
+    return deletion === undefined || notice === null
+      ? $.evolve({ deletions })
+      : $.evolve({ deletions }).run(
+          deletionToast(toastId, deletion.item, notice).pipe(Command.asNoop)
         );
-      },
-      RequestedSidebarTip: ($) => $.evolve({ sidebarTip: true }),
-      ClosedSidebarTip: ($) => $.evolve({ sidebarTip: false }),
+  });
+
+export const App = AppDef.make({
+  init: ($) => ({
+    route: $.props.route,
+    deletions: noDeletions,
+    pins: [],
+    sidebarOpen: $.props.sidebarOpen,
+    sidebarTip: false,
+    appleKeys: $.props.appleKeys,
+  }),
+  update: {
+    ChangedRoute: ($, { route }) =>
+      $.evolve({ route })
+        .run(
+          HtmlCommand.focus(MainRef, () => Component.noop, {
+            preventScroll: true,
+          })
+        )
+        .viewTransition(["navigate"]),
+    // The layout runs pins, tag colours and deletes, not the page that asked, so
+    // one keeps going and still shows its toast after the page is left.
+    RequestedPin: ($, { id, pinned }) => {
+      const step = requestPin($.model.pins, id, pinned);
+      return $.evolve({ pins: step.pins }).run(
+        closePinFailedToast(id).pipe(Command.asNoop),
+        ...pinCommands(id, step)
+      );
     },
-    subscriptions: ({ model }) => [
-      Router.subscription(AppRoute, model.route, (route) =>
-        AppMessage.ChangedRoute({ route })
+    FinishedPin: ($, { id, outcome }) => {
+      const step = settlePin($.model.pins, id, outcome);
+      return $.evolve({ pins: step.pins }).run(...pinCommands(id, step));
+    },
+    RequestedTagColor: ($, { tag, color }) =>
+      $.run(
+        SetTagColor.make({ tag, color }).pipe(
+          Command.map((result) => AppMessage.FinishedTagColor({ tag, result }))
+        )
       ),
-      ...(model.route._tag === "NotFound" ? [] : [toggleSidebarShortcut]),
-    ],
-    head: () => [
-      Head.titleTemplate((title) => t("titleTemplate", { title })),
-      HtmlHead.lang(currentLocale()),
-      HtmlHead.dir(currentDirection()),
-    ],
-    view: (h, { route, deleting, sidebarOpen, sidebarTip, appleKeys }) =>
-      h.div.class(sx(page.root, styles.shell)).children(
-        h.a
-          .attr("href", "#main")
-          .class(sx(styles.skipLink))
-          .children(t("skipToContent")),
-        appHeader(
-          h,
-          route._tag === "NotFound"
-            ? null
-            : { open: sidebarOpen, tip: sidebarTip, appleKeys }
+    FinishedTagColor: ($, { tag, result }) =>
+      result._tag === "FailedSetTagColor"
+        ? $.run(tagColorFailedToast(tag).pipe(Command.asNoop))
+        : $.model,
+    RequestedDelete: ($, { id, title }) => {
+      const item = DeletedItem.Note({ id, title });
+      if (isDeleting($.model.deletions, item)) return $.model;
+      const { deletions, toastId } = startDelete($.model.deletions, item);
+      return $.evolve({ deletions }).run(
+        deletingNoteToast(toastId, title).pipe(Command.asNoop),
+        deleteNote(id).pipe(
+          Command.map((outcome) =>
+            AppMessage.FinishedDelete({ toastId, outcome })
+          )
+        )
+      );
+    },
+    FinishedDelete: ($, { toastId, outcome }) =>
+      $.combine(
+        moveOn(toastId, (deletions) =>
+          settleDelete(deletions, toastId, outcome !== "failed")
+        )
+      ),
+    RequestedDeleteTag: ($, { tag, ids }) => {
+      const item = DeletedItem.Tag({ tag, ids });
+      if (isDeleting($.model.deletions, item)) return $.model;
+      const { deletions, toastId } = startDelete($.model.deletions, item);
+      return $.evolve({ deletions }).run(
+        deleteTag(tag, ids).pipe(
+          Command.map((result) =>
+            AppMessage.FinishedDeleteTag({ tag, toastId, result })
+          )
+        )
+      );
+    },
+    FinishedDeleteTag: ($, { tag, toastId, result }) =>
+      $.combine(
+        moveOn(toastId, (deletions) =>
+          DeleteTagResult.match(result, {
+            SucceededDeleteTag: ({ ids }) =>
+              settleTagDelete(deletions, toastId, { tag, ids }),
+            FailedDeleteTag: () => settleDelete(deletions, toastId, false),
+          })
+        )
+      ),
+    RequestedUndo: ($, { toastId }) => {
+      const deletion = deletionOf($.model.deletions, toastId);
+      const step = startUndo($.model.deletions, toastId);
+      return deletion === undefined || step.notice === null
+        ? $.model
+        : $.combine(
+            moveOn(toastId, () => step),
+            ($) => $.run(undoDelete(toastId, deletion.item))
+          );
+    },
+    FinishedUndo: ($, { toastId, outcome }) =>
+      $.combine(
+        moveOn(toastId, (deletions) => settleUndo(deletions, toastId, outcome))
+      ),
+    DismissedToast: ($, { toastId }) =>
+      $.evolve({ deletions: dismissDeletion($.model.deletions, toastId) }),
+    ToggledSidebar: ($) => {
+      const open = !$.model.sidebarOpen;
+      const save = SaveSidebar.make({ open }).pipe(Command.asNoop);
+      const leave = FocusOutOfSidebar.make({}).pipe(Command.asNoop);
+      return $.evolve({ sidebarOpen: open }).run(
+        ...(open ? [save] : [save, leave])
+      );
+    },
+    RequestedSidebarTip: ($) => $.evolve({ sidebarTip: true }),
+    ClosedSidebarTip: ($) => $.evolve({ sidebarTip: false }),
+  },
+  subscriptions: ({ model }) => [
+    Router.subscription(AppRoute, model.route, (route) =>
+      AppMessage.ChangedRoute({ route })
+    ),
+    ...(model.route._tag === "NotFound" ? [] : [toggleSidebarShortcut]),
+  ],
+  head: () => [
+    Head.titleTemplate((title) => t("titleTemplate", { title })),
+    HtmlHead.lang(currentLocale()),
+    HtmlHead.dir(currentDirection()),
+  ],
+  view: (h, { route, deletions, pins, sidebarOpen, sidebarTip, appleKeys }) =>
+    h.div.class(sx(page.root, styles.shell)).children(
+      h.a
+        .attr("href", "#main")
+        .class(sx(styles.skipLink))
+        .children(t("skipToContent")),
+      appHeader(
+        h,
+        route._tag === "NotFound"
+          ? null
+          : { open: sidebarOpen, tip: sidebarTip, appleKeys }
+      ),
+      h.main
+        .ref(MainRef)
+        .attr("id", "main")
+        .attr("tabindex", "-1")
+        .attr("data-sidebar", sidebarOpen ? undefined : "closed")
+        .class(sx(styles.container, styles.main, sidebarShell))
+        .children(
+          routeView(h, route, { deleting: pendingDeletes(deletions), pins })
         ),
-        h.main
-          .ref(MainRef)
-          .attr("id", "main")
-          .attr("tabindex", "-1")
-          .attr("data-sidebar", sidebarOpen ? undefined : "closed")
-          .class(sx(styles.container, styles.main, sidebarShell))
-          .children(routeView(h, route, deleting)),
-        ToastHost(h, { key: "toasts" })
-      ),
-  })
-  .pipe(
-    Component.provide([
-      Toaster.layer,
-      DeleteNote.layer,
-      DeleteTag.layer,
-      ShowToast.layer,
-      UpdateToast.layer,
-      SaveSidebar.layer,
-      FocusOutOfSidebar.layer,
-    ])
-  );
+      ToastHost(h, {
+        key: "toasts",
+        props: { undos: offeredUndos(deletions) },
+        onEmit: {
+          RequestedUndo: ({ toastId }) => AppMessage.RequestedUndo({ toastId }),
+          Dismissed: ({ toastId }) => AppMessage.DismissedToast({ toastId }),
+        },
+      })
+    ),
+}).pipe(
+  Component.provide([
+    Toaster.layer,
+    SetDeleted.layer,
+    DeleteTag.layer,
+    RestoreTag.layer,
+    SetPinned.layer,
+    SetTagColor.layer,
+    CloseToast.layer,
+    ShowToast.layer,
+    UpdateToast.layer,
+    SaveSidebar.layer,
+    FocusOutOfSidebar.layer,
+  ])
+);
 
 export const appProps = Effect.all([
   Router.props(AppRoute),

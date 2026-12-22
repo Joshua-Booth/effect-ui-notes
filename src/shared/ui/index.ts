@@ -19,6 +19,6 @@ export { states } from "./states.ts";
 export { sx } from "./sx.ts";
 export { moreContrast } from "./themes.ts";
 export { TextAreaField, TextField } from "./text-field.ts";
-export { ShowToast, UpdateToast } from "./toast.ts";
+export { CloseToast, ShowToast, UpdateToast } from "./toast.ts";
 export { type Tip, tipGroup, withTip } from "./tooltip.ts";
 export { visuallyHidden } from "./visually-hidden.ts";

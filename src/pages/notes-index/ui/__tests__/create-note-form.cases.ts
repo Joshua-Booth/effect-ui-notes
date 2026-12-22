@@ -29,6 +29,7 @@ export const CreateNoteFormCases = Case.make(CreateNoteForm, {
       title: "Groceries",
       submitted: true,
       failed: true,
+      failedAttempt: { id: "n1", title: "Groceries", tags: [] },
       creating: false,
       refusals: 0,
     },

@@ -1,11 +1,11 @@
-import { Effect, Match, Schema } from "effect";
+import { Effect, Match, Option, Schema } from "effect";
 import { Command } from "effect/ui";
 
-import { ListTags, Notes, NotesTag } from "#shared/api";
+import { confirmLost, ListTags, Notes, NotesTag } from "#shared/api";
 import { onDefect } from "#shared/lib";
 
 import { SetTagColorResult } from "../model/tag-color-messages.ts";
-import { withTagColor } from "../model/tag-color.ts";
+import { hasTagColor, withTagColor } from "../model/tag-color.ts";
 
 export class SetTagColor extends Command.Service<SetTagColor>()(
   "notes/SetTagColor",
@@ -26,6 +26,14 @@ export class SetTagColor extends Command.Service<SetTagColor>()(
       const notes = yield* Notes;
       return ({ tag, color }) =>
         notes.setTagColor(tag, color).pipe(
+          Effect.asVoid,
+          confirmLost(
+            Effect.map(notes.listTags(), (tags) =>
+              hasTagColor(tags, tag, color)
+                ? Option.some(undefined)
+                : Option.none()
+            )
+          ),
           Effect.match({
             onSuccess: () => SetTagColorResult.SucceededSetTagColor(),
             onFailure: (error) =>

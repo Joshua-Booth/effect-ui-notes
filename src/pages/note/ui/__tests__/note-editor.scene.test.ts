@@ -9,7 +9,7 @@ import { SaveNote } from "../../api/save-note.ts";
 import { NoteEditorMessage as Msg } from "../../model/messages.ts";
 import { SaveProblem } from "../../model/save-problem.ts";
 import { NoteEditorNoDeps } from "../note-editor.ts";
-import { note, theirs, toIndex } from "./note-editor.cases.ts";
+import { note, theirs, toIndex, oatMilk } from "./note-editor.cases.ts";
 
 const body = HtmlLocator.role("textbox", { name: "Note" });
 const title = HtmlLocator.role("textbox", { name: "Title" });
@@ -80,6 +80,7 @@ describe("NoteEditor", () => {
         .resolve(
           SaveNote,
           Msg.FailedSaveNote({
+            draft: oatMilk,
             problem: SaveProblem.Conflict({ current: theirs }),
           })
         )
@@ -112,6 +113,7 @@ describe("NoteEditor", () => {
         .resolve(
           SaveNote,
           Msg.FailedSaveNote({
+            draft: oatMilk,
             problem: SaveProblem.Unavailable({ reason: "Failed to fetch" }),
           })
         )
@@ -147,6 +149,7 @@ describe("NoteEditor", () => {
         .resolve(
           SaveNote,
           Msg.FailedSaveNote({
+            draft: oatMilk,
             problem: SaveProblem.Conflict({ current: { ...theirs, tags: [] } }),
           })
         )

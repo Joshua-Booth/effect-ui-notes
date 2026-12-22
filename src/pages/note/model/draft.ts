@@ -3,10 +3,15 @@ import { Schema } from "effect";
 import { titleProblem } from "#entities/note";
 import { tagProblem } from "#entities/tag";
 
-import { Note, type NoteDraft, normalizeTag, normalizeTags } from "#shared/api";
+import { Note, NoteDraft, normalizeTag, normalizeTags } from "#shared/api";
 
 import { discarded, Leave } from "./leave.ts";
-import { blocksSaving, SaveProblem } from "./save-problem.ts";
+import {
+  blocksSaving,
+  mayHaveLanded,
+  needsTheUser,
+  SaveProblem,
+} from "./save-problem.ts";
 
 export const NoteEditorModel = Schema.Struct({
   base: Note,
@@ -19,7 +24,11 @@ export const NoteEditorModel = Schema.Struct({
   tagRefusals: Schema.Int,
   edits: Schema.Int,
   saving: Schema.Boolean,
+  // The drafts sent since the base whose answers were lost.
+  lost: Schema.Array(NoteDraft),
   online: Schema.Boolean,
+  // The connection came back while a save was running.
+  reconnected: Schema.Boolean,
   problem: Schema.NullOr(SaveProblem),
   leave: Schema.NullOr(Leave),
 });
@@ -30,7 +39,35 @@ export const draftFrom = (note: Note) => ({
   title: note.title,
   body: note.body,
   tags: note.tags,
+  lost: [],
 });
+
+const sameTags = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  a.length === b.length && a.every((tag, index) => tag === b[index]);
+
+type Content = Pick<NoteDraft, "title" | "body" | "tags">;
+
+const sameContent = (a: Content, b: Content) =>
+  a.title === b.title && a.body === b.body && sameTags(a.tags, b.tags);
+
+export const withLost = (
+  lost: ReadonlyArray<NoteDraft>,
+  draft: NoteDraft,
+  problem: SaveProblem
+) =>
+  mayHaveLanded(problem) && !lost.some((sent) => sameContent(sent, draft))
+    ? [...lost, draft]
+    : lost;
+
+// The server's next version, with just what was sent, is a save that landed
+// without its answer, not somebody else's change.
+export const isOwnSave = (model: NoteEditorModel, note: Note) =>
+  note.id === model.base.id &&
+  note.version === model.base.version + 1 &&
+  model.lost.some((draft) => sameContent(draft, note));
+
+export const takesOwnSave = (model: NoteEditorModel, note: Note) =>
+  !model.saving && !blocksSaving(model.problem) && isOwnSave(model, note);
 
 // A newer copy replaces the draft only while nothing would be lost: no
 // edits, no tag being typed, no save running and no problem on screen.
@@ -42,13 +79,12 @@ export const takesNewer = (model: NoteEditorModel, note: Note) =>
   !model.saving &&
   model.problem === null;
 
-const sameTags = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
-  a.length === b.length && a.every((tag, index) => tag === b[index]);
-
+// The server holds the base, or a save that lost its answer. The draft is saved
+// only when it matches whichever that is.
 export const isDirty = (model: NoteEditorModel) =>
-  model.title.trim() !== model.base.title ||
-  model.body !== model.base.body ||
-  !sameTags(model.tags, model.base.tags);
+  [model.base, ...model.lost].some(
+    (held) => !sameContent(held, toDraft(model))
+  );
 
 export const canSave = (model: NoteEditorModel) =>
   !model.saving &&
@@ -126,7 +162,7 @@ export type SaveStatus =
   | "saved";
 
 const waitsForConnection = (model: NoteEditorModel) =>
-  !model.online && isDirty(model) && !blocksSaving(model.problem);
+  !model.online && isDirty(model) && !needsTheUser(model.problem);
 
 export const saveStatus = (model: NoteEditorModel): SaveStatus => {
   if (model.saving) return "saving";

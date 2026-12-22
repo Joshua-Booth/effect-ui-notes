@@ -98,6 +98,45 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
     })
   );
 
+  it.effect(
+    "makes one note when a create is sent twice with the same id, as it is now",
+    () =>
+      Effect.gen(function* () {
+        const client = yield* makeClient;
+        const id = "0b6f7f0e-3c1d-4a52-9d7b-5f1f0f3f6a11";
+        const create = client.notes.create({
+          payload: { id, title: "Sent twice" },
+        });
+        const first = yield* create;
+        assert.strictEqual(first.id, id);
+        const saved = yield* client.notes.save({
+          params: { id },
+          payload: { title: "Edited", body: "Kept", tags: [], version: 1 },
+        });
+        assert.deepStrictEqual(yield* create, saved);
+
+        yield* client.notes.delete({ params: { id } });
+        assert.deepStrictEqual(yield* create, saved);
+        assert.deepStrictEqual(
+          (yield* client.notes.list({ query: {} })).filter(
+            (note) => note.id === id
+          ),
+          [saved]
+        );
+      })
+  );
+
+  it.effect("refuses to create with an id that isn't a UUID", () =>
+    Effect.gen(function* () {
+      const response = yield* sendRaw(
+        HttpClientRequest.post("http://localhost/api/notes").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ id: "../1", title: "Bad id" })
+        )
+      );
+      assert.strictEqual(response.status, 400);
+    })
+  );
+
   it.effect("refuses to create with an 11th tag or a blank tag", () =>
     Effect.gen(function* () {
       const client = yield* makeClient;
@@ -546,7 +585,7 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
   );
 
   it.effect(
-    "deletes a tag from every live note, bumping version and updatedAt",
+    "deletes a tag from every note, deleted ones too, bumping version and updatedAt",
     () =>
       Effect.gen(function* () {
         const client = yield* makeClient;
@@ -570,7 +609,10 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         const result = yield* client.tags.delete({
           params: { name: "  Drop-ME " },
         });
-        assert.deepStrictEqual(result.ids, [first.id, second.id].sort());
+        assert.deepStrictEqual(
+          result.ids,
+          [first.id, second.id, deleted.id].sort()
+        );
 
         const after = (id: string) => client.notes.get({ params: { id } });
         const firstAfter = yield* after(first.id);
@@ -588,33 +630,29 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         const restored = yield* client.notes.restore({
           params: { id: deleted.id },
         });
-        assert.deepStrictEqual(restored, deleted);
+        assert.deepStrictEqual(restored.tags, []);
+        assert.strictEqual(restored.version, deleted.version + 1);
 
         const tags = yield* client.tags.list();
-        assert.deepInclude(tags, { name: "drop-me", count: 1, color: null });
+        assert.notInclude(
+          tags.map((tag) => tag.name),
+          "drop-me"
+        );
       })
   );
 
-  it.effect("fails with TagNotFound when no live note has the tag", () =>
+  it.effect("fails with TagNotFound when no note has the tag", () =>
     Effect.gen(function* () {
       const client = yield* makeClient;
       const created = yield* client.notes.create({
-        payload: { title: "Only deleted" },
-      });
-      yield* client.notes.save({
-        params: { id: created.id },
-        payload: {
-          title: "Only deleted",
-          body: "",
-          tags: ["ghost-tag"],
-          version: created.version,
-        },
+        payload: { title: "Only deleted", tags: ["ghost-tag"] },
       });
       yield* client.notes.delete({ params: { id: created.id } });
-
-      const error = yield* client.tags
-        .delete({ params: { name: "ghost-tag" } })
-        .pipe(Effect.flip);
+      const ghost = { params: { name: "ghost-tag" } };
+      assert.deepStrictEqual((yield* client.tags.delete(ghost)).ids, [
+        created.id,
+      ]);
+      const error = yield* client.tags.delete(ghost).pipe(Effect.flip);
       assert.strictEqual(error._tag, "TagNotFound");
       const none = yield* client.tags
         .delete({ params: { name: "never-used" } })
@@ -688,8 +726,39 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
       const goneAfter = yield* client.notes.restore({
         params: { id: gone.id },
       });
-      assert.deepStrictEqual(goneAfter.tags, []);
+      assert.deepStrictEqual(goneAfter.tags, ["undo-me"]);
     })
+  );
+
+  it.effect(
+    "gives a note its tag back whichever order the two deletes are undone in",
+    () =>
+      Effect.gen(function* () {
+        const client = yield* makeClient;
+        const { id } = yield* client.notes.create({
+          payload: { title: "Both deleted", tags: ["both"] },
+        });
+        const note = { params: { id } };
+        const deleteTag = client.tags.delete({ params: { name: "both" } });
+        const undoTag = client.tags.restore({
+          params: { name: "both" },
+          payload: { ids: [id] },
+        });
+        const deleteNote = client.notes.delete(note);
+        const undoNote = client.notes.restore(note);
+        const orders = [
+          [deleteTag, deleteNote, undoTag, undoNote],
+          [deleteTag, deleteNote, undoNote, undoTag],
+          [deleteNote, deleteTag, undoTag, undoNote],
+          [deleteNote, deleteTag, undoNote, undoTag],
+        ];
+        for (const order of orders) {
+          yield* Effect.all(order);
+          assert.deepStrictEqual((yield* client.notes.get(note)).tags, [
+            "both",
+          ]);
+        }
+      })
   );
 
   it.effect("sets a tag's colour, lowercased, and lists it with the tag", () =>

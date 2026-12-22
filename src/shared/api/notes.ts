@@ -49,7 +49,8 @@ export class Notes extends Context.Service<
     get(id: string): Effect.Effect<Note, NoteNotFound | ApiUnavailable>;
     create(
       title: string,
-      tags?: ReadonlyArray<string>
+      tags?: ReadonlyArray<string>,
+      id?: string
     ): Effect.Effect<Note, ApiUnavailable>;
     save(
       id: string,
@@ -84,8 +85,10 @@ export class Notes extends Context.Service<
           client.notes.list({ query: { tag: options.tag } }).pipe(keepErrors()),
         get: (id) =>
           client.notes.get({ params: { id } }).pipe(keepErrors("NoteNotFound")),
-        create: (title, tags) =>
-          client.notes.create({ payload: { title, tags } }).pipe(keepErrors()),
+        create: (title, tags, id) =>
+          client.notes
+            .create({ payload: { id, title, tags } })
+            .pipe(keepErrors()),
         save: (id, draft) =>
           client.notes
             .save({ params: { id }, payload: draft })
@@ -153,8 +156,8 @@ export class Notes extends Context.Service<
             ? Effect.fail(new NoteNotFound({ id }))
             : Effect.succeed(note);
         });
-      const live = () =>
-        Array.from(notes.values()).filter((note) => !deleted.has(note.id));
+      const all = () => Array.from(notes.values());
+      const live = () => all().filter((note) => !deleted.has(note.id));
       const retag = (note: Note, tags: ReadonlyArray<string>) =>
         Effect.map(DateTime.now, (updatedAt) =>
           touch({ ...note, tags, version: note.version + 1, updatedAt })
@@ -173,12 +176,17 @@ export class Notes extends Context.Service<
               .sort(newestFirst);
           }),
         get: find,
-        create: (title, tags = []) =>
+        create: (title, tags = [], id) =>
           Effect.gen(function* () {
-            yield* refuseInvalid(NewNote, { title, tags });
+            yield* refuseInvalid(NewNote, { id, title, tags });
+            const existing = id === undefined ? undefined : notes.get(id);
+            if (existing !== undefined) {
+              deleted.delete(existing.id);
+              return existing;
+            }
             created += 1;
             return touch({
-              id: `note-${created}`,
+              id: id ?? `note-${created}`,
               title,
               body: "",
               tags: normalizeTags(tags),
@@ -235,7 +243,7 @@ export class Notes extends Context.Service<
         deleteTag: (name) =>
           Effect.gen(function* () {
             const tag = normalizeTag(name);
-            const tagged = live().filter((note) => note.tags.includes(tag));
+            const tagged = all().filter((note) => note.tags.includes(tag));
             if (tagged.length === 0) {
               return yield* new TagNotFound({ tag });
             }
@@ -250,7 +258,7 @@ export class Notes extends Context.Service<
         restoreTag: (name, ids) =>
           Effect.gen(function* () {
             const tag = normalizeTag(name);
-            const takers = live().filter(
+            const takers = all().filter(
               (note) =>
                 ids.includes(note.id) &&
                 !note.tags.includes(tag) &&

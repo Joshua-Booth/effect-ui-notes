@@ -10,14 +10,17 @@ import {
   draftFrom,
   hasPendingTag,
   isDirty,
+  isOwnSave,
   leaveStep,
   NoteEditorModel,
   pendingTagProblem,
   saveStatus,
   shownProblem,
   takesNewer,
+  takesOwnSave,
   toDraft,
   unsaved,
+  withLost,
   withTag,
   pickTags,
 } from "../draft.ts";
@@ -45,6 +48,7 @@ const model = (changes: Partial<NoteEditorModel> = {}): NoteEditorModel => ({
   edits: 0,
   saving: false,
   online: true,
+  reconnected: false,
   problem: null,
   leave: null,
   ...changes,
@@ -344,5 +348,55 @@ describe("takesNewer", () => {
     ],
   ])("keeps the draft for %s", (_, current, incoming) => {
     expect(takesNewer(current, incoming)).toBe(false);
+  });
+});
+
+describe("a save that lost its answer", () => {
+  const sent = {
+    title: "Groceries",
+    body: "Oat",
+    tags: ["shopping"],
+    version: 3,
+  };
+  const landed: Note = { ...note, body: "Oat", version: 4 };
+  const afterLoss = (changes: Partial<NoteEditorModel> = {}) =>
+    model({ body: "Oat", lost: [sent], problem: unavailable, ...changes });
+
+  it("remembers each draft the server may hold once", () => {
+    expect(withLost([], sent, unavailable)).toEqual([sent]);
+    expect(withLost([sent], sent, SaveProblem.Failed())).toEqual([sent]);
+    const other = { ...sent, body: "Oat milk" };
+    expect(withLost([sent], other, unavailable)).toEqual([sent, other]);
+    expect(withLost([], sent, SaveProblem.Deleted())).toEqual([]);
+    expect(
+      withLost([], sent, SaveProblem.Conflict({ current: landed }))
+    ).toEqual([]);
+  });
+
+  it("is the server's next version with just what was sent", () => {
+    expect(isOwnSave(afterLoss(), landed)).toBe(true);
+    expect(isOwnSave(model({ body: "Oat" }), landed)).toBe(false);
+    for (const other of [
+      { ...landed, version: 5 },
+      { ...landed, id: "n2" },
+      { ...landed, title: "Shopping" },
+      { ...landed, body: "Oat milk" },
+      { ...landed, tags: [] },
+    ]) {
+      expect(isOwnSave(afterLoss(), other)).toBe(false);
+    }
+  });
+
+  it("is taken while no save runs and no conflict is on screen", () => {
+    expect(takesOwnSave(afterLoss(), landed)).toBe(true);
+    expect(takesOwnSave(afterLoss({ saving: true }), landed)).toBe(false);
+    const problem = SaveProblem.Conflict({ current: landed });
+    expect(takesOwnSave(afterLoss({ problem }), landed)).toBe(false);
+  });
+
+  it("leaves the draft unsaved, even back at the text it started from", () => {
+    expect(isDirty(afterLoss())).toBe(true);
+    expect(isDirty(afterLoss({ body: note.body }))).toBe(true);
+    expect(canSave(afterLoss({ body: note.body }))).toBe(true);
   });
 });

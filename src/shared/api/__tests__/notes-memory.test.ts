@@ -177,7 +177,21 @@ describe("Notes.layerMemory", () => {
     }).pipe(Effect.provide(Notes.layerMemory([seeded])))
   );
 
-  it.effect("deletes a tag from live notes and puts it back on undo", () =>
+  it.effect("makes one note when a create is sent twice with one id", () =>
+    Effect.gen(function* () {
+      const notes = yield* Notes;
+      const id = "0b6f7f0e-3c1d-4a52-9d7b-5f1f0f3f6a11";
+      const first = yield* notes.create("Sent twice", [], id);
+      assert.strictEqual(first.id, id);
+      yield* notes.delete(id);
+      assert.deepStrictEqual(yield* notes.create("Sent twice", [], id), first);
+      assert.deepStrictEqual(yield* notes.list(), [first]);
+      const bad = yield* notes.create("Bad id", [], "../1").pipe(Effect.flip);
+      assert.strictEqual(bad._tag, "ApiUnavailable");
+    }).pipe(Effect.provide(Notes.layerMemory()))
+  );
+
+  it.effect("deletes a tag from every note and puts it back on undo", () =>
     Effect.gen(function* () {
       const notes = yield* Notes;
       yield* TestClock.setTime(DateTime.toEpochMillis(seeded.updatedAt));
@@ -185,7 +199,7 @@ describe("Notes.layerMemory", () => {
 
       yield* TestClock.adjust("1 hour");
       const { ids } = yield* notes.deleteTag(" Home ");
-      assert.deepStrictEqual(ids, ["full", "other", "seeded"]);
+      assert.deepStrictEqual(ids, ["full", "hidden", "other", "seeded"]);
       const seededAfter = yield* notes.get(seeded.id);
       assert.deepStrictEqual(seededAfter.tags, []);
       assert.strictEqual(seededAfter.version, seeded.version + 1);
@@ -202,7 +216,7 @@ describe("Notes.layerMemory", () => {
         tags: [...nine, "tenth"],
         version: fullNow.version,
       });
-      yield* notes.restoreTag("home", [...ids, hidden.id]);
+      yield* notes.restoreTag("home", ids);
 
       const otherAfter = yield* notes.get(other.id);
       assert.deepStrictEqual(otherAfter.tags, ["home", "zebra"]);

@@ -58,8 +58,8 @@ const makeHeld = Effect.gen(function* () {
   const notes = Notes.of({
     list: (options) => gated("list", [options], () => server.list(options)),
     get: (id) => gated("get", [id], () => server.get(id)),
-    create: (title, tags) =>
-      gated("create", [title, tags], () => server.create(title, tags)),
+    create: (title, tags, id) =>
+      gated("create", [title, tags, id], () => server.create(title, tags, id)),
     save: (id, draft) =>
       gated("save", [id, draft], () => server.save(id, draft)),
     setPinned: (id, pinned) =>

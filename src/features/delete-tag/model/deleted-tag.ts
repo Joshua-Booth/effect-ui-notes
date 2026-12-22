@@ -1,25 +1,4 @@
-import { Option, Schema } from "effect";
-
 import type { Note, TagSummary } from "#shared/api";
-
-export const DeletedTag = Schema.Struct({
-  tag: Schema.String,
-  ids: Schema.Array(Schema.String),
-});
-export type DeletedTag = typeof DeletedTag.Type;
-
-const toastPrefix = "deleted-tag:";
-const DeletedTagJson = Schema.fromJsonString(DeletedTag);
-const encode = Schema.encodeSync(DeletedTagJson);
-const decode = Schema.decodeUnknownOption(DeletedTagJson);
-
-export const deletedTagToastId = (deleted: DeletedTag): string =>
-  `${toastPrefix}${encode(deleted)}`;
-
-export const deletedTagOf = (toastId: string): DeletedTag | null =>
-  toastId.startsWith(toastPrefix)
-    ? Option.getOrNull(decode(toastId.slice(toastPrefix.length)))
-    : null;
 
 export const withoutTagOnNotes =
   (tag: string) =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withTagColor } from "../tag-color.ts";
+import { hasTagColor, withTagColor } from "../tag-color.ts";
 
 describe("withTagColor", () => {
   const tags = [
@@ -21,5 +21,23 @@ describe("withTagColor", () => {
       { name: "side project", count: 2, color: null },
     ]);
     expect(withTagColor("work", "#16a34a")(tags)).toEqual(tags);
+  });
+});
+
+describe("hasTagColor", () => {
+  const tags = [
+    { name: "home", count: 1, color: null },
+    { name: "side project", count: 2, color: "#2563eb" },
+  ];
+
+  it("matches the tag and colour as the server keeps them", () => {
+    expect(hasTagColor(tags, " Side PROJECT", "#2563EB")).toBe(true);
+    expect(hasTagColor(tags, "home", null)).toBe(true);
+  });
+
+  it("is false for another colour or a tag the server doesn't list", () => {
+    expect(hasTagColor(tags, "side project", null)).toBe(false);
+    expect(hasTagColor(tags, "home", "#2563eb")).toBe(false);
+    expect(hasTagColor(tags, "work", null)).toBe(false);
   });
 });

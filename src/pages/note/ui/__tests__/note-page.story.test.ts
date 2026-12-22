@@ -19,7 +19,11 @@ describe("NotePage", () => {
     "retries a failed load once, ignoring presses while it reloads",
     () =>
       Effect.gen(function* () {
-        const s = yield* Story.make(NotePageNoDeps, { id: "n1", tag: null });
+        const s = yield* Story.make(NotePageNoDeps, {
+          id: "n1",
+          tag: null,
+          pins: [],
+        });
         s.keepPending("tags")
           .loadFailed("note", unreachable, { waiting: true })
           .send(Msg.ClickedRetry())
@@ -38,6 +42,7 @@ describe("NotePage", () => {
         const s = yield* Story.make(NotePageNoDeps, {
           id: "groceries",
           tag: "shopping",
+          pins: [],
         });
         const groceries = { id: "groceries", title: "Groceries" };
         s.keepPending("note")

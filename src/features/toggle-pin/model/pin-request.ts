@@ -1,49 +1,74 @@
 import { Schema } from "effect";
 
-export const PinRequest = Schema.Struct({
-  saving: Schema.NullOr(
-    Schema.Struct({ sent: Schema.Boolean, wanted: Schema.Boolean })
-  ),
-  failed: Schema.Boolean,
+const PinRequest = Schema.Struct({
+  id: Schema.String,
+  sent: Schema.Boolean,
+  wanted: Schema.Boolean,
 });
-export type PinRequest = typeof PinRequest.Type;
+type PinRequest = typeof PinRequest.Type;
 
-export const idle: PinRequest = { saving: null, failed: false };
+// The pins still on their way to the server, at most one for each note.
+export const PendingPins = Schema.Array(PinRequest);
+export type PendingPins = typeof PendingPins.Type;
 
-type Outcome = "saved" | "failed" | "gone";
+export const PinOutcome = Schema.Literals(["saved", "failed", "gone"]);
+export type PinOutcome = typeof PinOutcome.Type;
 
-export interface Step {
-  readonly request: PinRequest;
+export interface PinStep {
+  readonly pins: PendingPins;
   readonly send: boolean | null;
+  readonly failed: boolean;
 }
 
-const sending = (pinned: boolean): Step => ({
-  request: { saving: { sent: pinned, wanted: pinned }, failed: false },
-  send: pinned,
+const requestFor = (pins: PendingPins, id: string) =>
+  pins.find((pin) => pin.id === id);
+
+const without = (pins: PendingPins, id: string) =>
+  pins.filter((pin) => pin.id !== id);
+
+const quiet = (pins: PendingPins): PinStep => ({
+  pins,
+  send: null,
+  failed: false,
 });
 
-export const shownPinned = ({ saving }: PinRequest, saved: boolean) =>
-  saving?.wanted ?? saved;
+const sending = (pins: PendingPins, id: string, pinned: boolean): PinStep => ({
+  pins: [...without(pins, id), { id, sent: pinned, wanted: pinned }],
+  send: pinned,
+  failed: false,
+});
 
-export const click = ({ saving }: PinRequest, saved: boolean): Step =>
-  saving === null
-    ? sending(!saved)
-    : {
-        request: {
-          saving: { ...saving, wanted: !saving.wanted },
-          failed: false,
-        },
-        send: null,
-      };
+export const isPinPending = (pins: PendingPins, id: string) =>
+  requestFor(pins, id) !== undefined;
 
-// A request is only sent to change the server's value, so when it ends the
-// server holds what was sent if it saved, and the opposite if it failed.
-export const settle = ({ saving }: PinRequest, outcome: Outcome): Step => {
-  if (saving === null || outcome === "gone")
-    return { request: idle, send: null };
-  const onServer = outcome === "saved" ? saving.sent : !saving.sent;
-  if (saving.wanted === onServer) return { request: idle, send: null };
-  return outcome === "saved"
-    ? sending(saving.wanted)
-    : { request: { saving: null, failed: true }, send: null };
+export const shownPinned = (
+  pins: PendingPins,
+  note: { readonly id: string; readonly pinned: boolean }
+) => requestFor(pins, note.id)?.wanted ?? note.pinned;
+
+// One request at a time for each note. A click made meanwhile only changes
+// what's wanted, which goes out once the answer is in.
+export const requestPin = (
+  pins: PendingPins,
+  id: string,
+  pinned: boolean
+): PinStep => {
+  const running = requestFor(pins, id);
+  return running === undefined
+    ? sending(pins, id, pinned)
+    : quiet([...without(pins, id), { ...running, wanted: pinned }]);
+};
+
+// A failed request may still have landed, so it says nothing about what the
+// server holds, and a click made after it goes out either way.
+export const settlePin = (
+  pins: PendingPins,
+  id: string,
+  outcome: PinOutcome
+): PinStep => {
+  const settled = requestFor(pins, id);
+  if (settled === undefined) return quiet(pins);
+  if (outcome === "gone") return quiet(without(pins, id));
+  if (settled.wanted !== settled.sent) return sending(pins, id, settled.wanted);
+  return { ...quiet(without(pins, id)), failed: outcome === "failed" };
 };

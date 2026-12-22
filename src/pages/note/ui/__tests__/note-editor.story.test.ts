@@ -6,12 +6,14 @@ import { Router } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 
+import type { Note } from "#shared/api";
+
 import { SaveNote } from "../../api/save-note.ts";
 import { askingToLeave, Leave, savingToLeave } from "../../model/leave.ts";
 import { NoteEditorMessage as Msg } from "../../model/messages.ts";
 import { SaveProblem } from "../../model/save-problem.ts";
 import { NoteEditorNoDeps } from "../note-editor.ts";
-import { note, theirs, toIndex } from "./note-editor.cases.ts";
+import { note, theirs, toIndex, oatMilk } from "./note-editor.cases.ts";
 
 const saved = { ...note, body: "Oat milk", version: 2 };
 const block = 'effect/ui/Router/blocked:"note-editor"';
@@ -168,6 +170,7 @@ describe("NoteEditor", () => {
           .resolve(
             SaveNote,
             Msg.FailedSaveNote({
+              draft: oatMilk,
               problem: SaveProblem.Conflict({ current: theirs }),
             })
           );
@@ -229,6 +232,7 @@ describe("NoteEditor", () => {
           .resolve(
             SaveNote,
             Msg.FailedSaveNote({
+              draft: oatMilk,
               problem: SaveProblem.Unavailable({ reason: "Failed to fetch" }),
             })
           );
@@ -239,7 +243,7 @@ describe("NoteEditor", () => {
       })
   );
 
-  it.effect("can't save a note that was deleted", () =>
+  it.effect("saves a deleted note once it's been brought back", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(NoteEditorNoDeps, { note, deleting: false });
       s.send(Msg.UpdatedBody({ body: "Oat milk" }))
@@ -247,10 +251,15 @@ describe("NoteEditor", () => {
         .expectExact(SaveNote)
         .resolve(
           SaveNote,
-          Msg.FailedSaveNote({ problem: SaveProblem.Deleted() })
+          Msg.FailedSaveNote({ draft: oatMilk, problem: SaveProblem.Deleted() })
         )
-        .send(Msg.RequestedSave())
         .expectNone();
+      assert.deepStrictEqual(s.subscriptions, [connectivity, block]);
+
+      s.send(Msg.RequestedSave())
+        .expectExact(SaveNote.make({ id: "n1", draft: oatMilk }))
+        .resolve(SaveNote, Msg.SucceededSaveNote({ note: saved }));
+      assert.isNull(s.model.problem);
     })
   );
 
@@ -376,7 +385,6 @@ describe("NoteEditor", () => {
             body: "Oat milk",
             problem: SaveProblem.Conflict({ current: theirs }),
           },
-          { body: "Oat milk", problem: SaveProblem.Deleted() },
           { tagInput: "urgent" },
         ];
         for (const changes of cantSave) {
@@ -406,6 +414,7 @@ describe("NoteEditor", () => {
           .resolve(
             SaveNote,
             Msg.FailedSaveNote({
+              draft: oatMilk,
               problem: SaveProblem.Unavailable({ reason: "Failed to fetch" }),
             })
           )
@@ -413,6 +422,27 @@ describe("NoteEditor", () => {
           .resolve(HtmlCommand.Focus, { found: true });
         assert.deepStrictEqual(askingToLeave(s.model.leave), toIndex);
         assert.deepStrictEqual(s.subscriptions, [connectivity, block]);
+      })
+    );
+
+    it.effect("tries a deleted note once more on the way out, then asks", () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NoteEditorNoDeps, {
+          note,
+          deleting: false,
+        });
+        const deleted = SaveProblem.Deleted();
+        s.given((model) => ({ ...model, body: "Oat milk", problem: deleted }))
+          .send(Msg.AttemptedLeave({ attempt: toIndex }))
+          .expectExact(SaveNote)
+          .resolve(
+            SaveNote,
+            Msg.FailedSaveNote({ draft: oatMilk, problem: deleted })
+          )
+          .expectExact(HtmlCommand.Focus)
+          .resolve(HtmlCommand.Focus, { found: true });
+        assert.deepStrictEqual(askingToLeave(s.model.leave), toIndex);
+        assert.deepStrictEqual(s.model.problem, deleted);
       })
     );
 
@@ -574,6 +604,7 @@ describe("NoteEditor", () => {
           .resolve(
             SaveNote,
             Msg.FailedSaveNote({
+              draft: oatMilk,
               problem: SaveProblem.Deleted(),
             })
           )
@@ -619,7 +650,10 @@ describe("NoteEditor", () => {
             .send(Msg.UpdatedBody({ body: "Oat milk" }))
             .send(Msg.RequestedSave())
             .expectExact(SaveNote)
-            .resolve(SaveNote, Msg.FailedSaveNote({ problem: unreachable }));
+            .resolve(
+              SaveNote,
+              Msg.FailedSaveNote({ draft: oatMilk, problem: unreachable })
+            );
           assert.deepStrictEqual(s.model.problem, unreachable);
 
           s.send(online).expectExact(SaveNote);
@@ -640,7 +674,10 @@ describe("NoteEditor", () => {
             .send(Msg.UpdatedBody({ body: "Oat milk" }))
             .send(Msg.AttemptedLeave({ attempt: toIndex }))
             .expectExact(SaveNote)
-            .resolve(SaveNote, Msg.FailedSaveNote({ problem: unreachable }))
+            .resolve(
+              SaveNote,
+              Msg.FailedSaveNote({ draft: oatMilk, problem: unreachable })
+            )
             .expectExact(HtmlCommand.Focus)
             .resolve(HtmlCommand.Focus, { found: true });
           assert.deepStrictEqual(askingToLeave(s.model.leave), toIndex);
@@ -662,6 +699,239 @@ describe("NoteEditor", () => {
           .send(online)
           .expectNone();
         assert.isTrue(s.model.online);
+      })
+    );
+
+    it.effect(
+      "saves again when the connection came back while a save was failing",
+      () =>
+        Effect.gen(function* () {
+          const s = yield* Story.make(NoteEditorNoDeps, {
+            note,
+            deleting: false,
+          });
+          s.send(offline)
+            .send(Msg.UpdatedBody({ body: "Oat milk" }))
+            .send(Msg.AttemptedLeave({ attempt: toIndex }))
+            .expectExact(SaveNote)
+            .keepPending(SaveNote)
+            .send(online)
+            .expectExact(SaveNote)
+            .resolve(
+              SaveNote,
+              Msg.FailedSaveNote({ draft: oatMilk, problem: unreachable })
+            )
+            .expectExact(SaveNote);
+          assert.deepStrictEqual(savingToLeave(s.model.leave), toIndex);
+          s.resolve(SaveNote, Msg.SucceededSaveNote({ note: saved }))
+            .expectExact(retry)
+            .resolve(Router.Retry, "navigated");
+        })
+    );
+
+    it.effect("saves again only once for each time it reconnects", () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NoteEditorNoDeps, {
+          note,
+          deleting: false,
+        });
+        const failed = Msg.FailedSaveNote({
+          draft: oatMilk,
+          problem: unreachable,
+        });
+        s.send(offline)
+          .send(Msg.UpdatedBody({ body: "Oat milk" }))
+          .send(Msg.RequestedSave())
+          .expectExact(SaveNote)
+          .keepPending(SaveNote)
+          .send(online)
+          .expectExact(SaveNote)
+          .resolve(SaveNote, failed)
+          .expectExact(SaveNote)
+          .resolve(SaveNote, failed)
+          .expectNone();
+        assert.deepStrictEqual(s.model.problem, unreachable);
+      })
+    );
+
+    it.effect("waits for the next reconnect when it's offline again", () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NoteEditorNoDeps, {
+          note,
+          deleting: false,
+        });
+        s.send(offline)
+          .send(Msg.UpdatedBody({ body: "Oat milk" }))
+          .send(Msg.RequestedSave())
+          .expectExact(SaveNote)
+          .keepPending(SaveNote)
+          .send(online)
+          .keepPending(SaveNote)
+          .send(offline)
+          .expectExact(SaveNote)
+          .resolve(
+            SaveNote,
+            Msg.FailedSaveNote({ draft: oatMilk, problem: unreachable })
+          )
+          .expectNone();
+        s.send(online)
+          .expectExact(SaveNote)
+          .resolve(SaveNote, Msg.SucceededSaveNote({ note: saved }));
+      })
+    );
+  });
+
+  describe("after a save that landed without its answer", () => {
+    const unreachable = SaveProblem.Unavailable({ reason: "No answer" });
+    const landed = Msg.FailedSaveNote({ draft: oatMilk, problem: unreachable });
+    const conflictWith = (current: Note, draft = oatMilk) =>
+      Msg.FailedSaveNote({ draft, problem: SaveProblem.Conflict({ current }) });
+
+    const lostAnswer = Effect.gen(function* () {
+      const s = yield* Story.make(NoteEditorNoDeps, { note, deleting: false });
+      s.send(Msg.UpdatedBody({ body: "Oat milk" }))
+        .send(Msg.RequestedSave())
+        .expectExact(SaveNote)
+        .resolve(SaveNote, landed);
+      return s;
+    });
+
+    it.effect("knows its own save when a retry finds it on the server", () =>
+      Effect.gen(function* () {
+        const s = yield* lostAnswer;
+        s.send(Msg.RequestedSave())
+          .expectExact(SaveNote)
+          .resolve(SaveNote, conflictWith(saved))
+          .expectNone();
+        assert.isNull(s.model.problem);
+        assert.strictEqual(s.model.base.version, 2);
+        assert.deepStrictEqual(s.subscriptions, [connectivity]);
+      })
+    );
+
+    it.effect("saves what was typed since, over its own save", () =>
+      Effect.gen(function* () {
+        const s = yield* lostAnswer;
+        const more = { ...oatMilk, body: "Oat milk, eggs" };
+        s.send(Msg.UpdatedBody({ body: more.body }))
+          .send(Msg.RequestedSave())
+          .expectExact(SaveNote)
+          .resolve(SaveNote, conflictWith(saved, more))
+          .expectExact(
+            SaveNote.make({ id: "n1", draft: { ...more, version: 2 } })
+          )
+          .resolve(
+            SaveNote,
+            Msg.SucceededSaveNote({
+              note: { ...saved, body: more.body, version: 3 },
+            })
+          );
+        assert.isNull(s.model.problem);
+      })
+    );
+
+    it.effect("leaves once a retry on the way out finds its own save", () =>
+      Effect.gen(function* () {
+        const s = yield* lostAnswer;
+        s.send(Msg.AttemptedLeave({ attempt: toIndex }))
+          .expectExact(SaveNote)
+          .resolve(SaveNote, conflictWith(saved))
+          .expectExact(retry)
+          .resolve(Router.Retry, "navigated");
+      })
+    );
+
+    it.effect("clears the problem when the note reloads with its save", () =>
+      Effect.gen(function* () {
+        const s = yield* lostAnswer;
+        s.props({ note: saved, deleting: false });
+        assert.include(s.subscriptions, "newer-note:2");
+        s.subscription("newer-note:2", Msg.ReceivedNote({ note: saved }));
+        assert.isNull(s.model.problem);
+        assert.deepStrictEqual(s.subscriptions, [connectivity]);
+      })
+    );
+
+    it.effect("finishes a leave it had asked about when the note reloads", () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NoteEditorNoDeps, {
+          note,
+          deleting: false,
+        });
+        s.send(Msg.UpdatedBody({ body: "Oat milk" }))
+          .send(Msg.AttemptedLeave({ attempt: toIndex }))
+          .expectExact(SaveNote)
+          .resolve(SaveNote, landed)
+          .expectExact(HtmlCommand.Focus)
+          .resolve(HtmlCommand.Focus, { found: true })
+          .props({ note: saved, deleting: false })
+          .subscription("newer-note:2", Msg.ReceivedNote({ note: saved }))
+          .expectExact(retry)
+          .resolve(Router.Retry, "navigated");
+      })
+    );
+
+    it.effect("still has the old text to save after typing is undone", () =>
+      Effect.gen(function* () {
+        const s = yield* lostAnswer;
+        s.send(Msg.UpdatedBody({ body: note.body }));
+        assert.include(s.subscriptions, block);
+        s.send(Msg.RequestedSave())
+          .expectExact(SaveNote)
+          .resolve(
+            SaveNote,
+            conflictWith(saved, { ...oatMilk, body: note.body })
+          )
+          .expectExact(
+            SaveNote.make({
+              id: "n1",
+              draft: { ...oatMilk, body: note.body, version: 2 },
+            })
+          )
+          .resolve(
+            SaveNote,
+            Msg.SucceededSaveNote({ note: { ...note, version: 3 } })
+          );
+      })
+    );
+
+    it.effect("still shows someone else's change as a conflict", () =>
+      Effect.gen(function* () {
+        for (const current of [theirs, { ...saved, version: 3 }]) {
+          const s = yield* lostAnswer;
+          s.send(Msg.RequestedSave())
+            .expectExact(SaveNote)
+            .resolve(SaveNote, conflictWith(current))
+            .expectNone();
+          assert.deepStrictEqual(
+            s.model.problem,
+            SaveProblem.Conflict({ current })
+          );
+        }
+      })
+    );
+  });
+
+  describe("when a newer copy loads", () => {
+    const newer = Msg.ReceivedNote({ note: theirs });
+
+    it.effect("takes it once the user undoes their typing", () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NoteEditorNoDeps, {
+          note,
+          deleting: false,
+        });
+        s.send(Msg.UpdatedBody({ body: "Oat milk" })).props({
+          note: theirs,
+          deleting: false,
+        });
+        assert.notInclude(s.subscriptions, "newer-note:2");
+
+        s.send(Msg.UpdatedBody({ body: note.body }));
+        assert.include(s.subscriptions, "newer-note:2");
+        s.subscription("newer-note:2", newer);
+        assert.strictEqual(s.model.body, theirs.body);
+        assert.deepStrictEqual(s.subscriptions, [connectivity]);
       })
     );
   });

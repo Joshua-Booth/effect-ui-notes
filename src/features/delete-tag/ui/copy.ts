@@ -9,7 +9,6 @@ export const en = {
   cancel: "Cancel",
   failed: "Couldn't delete the tag “{{tag}}”. Try again.",
   deleted: "Deleted the tag “{{tag}}”.",
-  undo: "Undo",
   undoFailed: "Couldn't put the tag back. Try again.",
 } as const;
 

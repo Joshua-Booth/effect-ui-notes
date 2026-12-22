@@ -7,7 +7,12 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { TagNav } from "#widgets/tag-nav";
 
 import { deleteNoteButton } from "#features/delete-note";
-import { PinButton } from "#features/toggle-pin";
+import {
+  isPinPending,
+  PendingPins,
+  PinButton,
+  shownPinned,
+} from "#features/toggle-pin";
 
 import { NotePreview } from "#entities/note";
 import { type TagColors, tagColors } from "#entities/tag";
@@ -47,6 +52,7 @@ import { NoteEditor } from "./note-editor.ts";
 export const NotePageMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ClickedDelete: { id: Schema.String, title: Schema.String },
+  ToggledPin: { pinned: Schema.Boolean },
   ChangedConnectivity: { online: Schema.Boolean },
   RequestedDeleteTip: {},
   ClosedDeleteTip: {},
@@ -54,6 +60,7 @@ export const NotePageMessage = UiSchema.TaggedEnum({
 
 export const NotePageEvents = UiSchema.TaggedEnum({
   RequestedDelete: { id: Schema.String, title: Schema.String },
+  RequestedPin: { id: Schema.String, pinned: Schema.Boolean },
 });
 type H = Html.H<typeof NotePageMessage.Type>;
 
@@ -72,14 +79,22 @@ interface Context {
   readonly deleting: boolean;
   readonly online: boolean;
   readonly colors: TagColors;
+  readonly pins: PendingPins;
   readonly deleteTip: boolean;
 }
 
-const actions = (h: H, note: Note, deleteTip: boolean) =>
+const actions = (h: H, note: Note, { deleteTip, pins }: Context) =>
   h.div.class(sx(styles.actions)).children(
     PinButton(h, {
       key: "pin",
-      props: { id: note.id, title: note.title, pinned: note.pinned },
+      props: {
+        title: note.title,
+        pinned: shownPinned(pins, note),
+        pending: isPinPending(pins, note.id),
+      },
+      onEmit: {
+        Toggled: ({ pinned }) => NotePageMessage.ToggledPin({ pinned }),
+      },
     }),
     deleteNoteButton(h, {
       title: note.title,
@@ -95,14 +110,14 @@ const actions = (h: H, note: Note, deleteTip: boolean) =>
     })
   );
 
-const toolbar = (h: H, note: Note, { tag, deleteTip }: Context) =>
+const toolbar = (h: H, note: Note, context: Context) =>
   h.div.class(sx(styles.toolbar)).children(
     Breadcrumbs(h, {
       label: t("breadcrumb"),
-      trail: trail(tag),
+      trail: trail(context.tag),
       current: note.title,
     }),
-    tipGroup(h, actions(h, note, deleteTip))
+    tipGroup(h, actions(h, note, context))
   );
 
 const heading = (h: H, note: Note) =>
@@ -229,6 +244,7 @@ export const NotePageNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     tag: Schema.NullOr(Schema.String),
+    pins: PendingPins,
   }),
   model: Schema.Struct({
     deleting: Schema.Boolean,
@@ -259,6 +275,8 @@ export const NotePageNoDeps = Html.component({
                 search: $.props.tag === null ? {} : { tag: $.props.tag },
               }).pipe(Command.asNoop)
             ),
+    ToggledPin: ($, { pinned }) =>
+      $.emit(NotePageEvents.RequestedPin({ id: $.props.id, pinned })),
     ChangedConnectivity: ($, { online }) => $.evolve({ online }),
     RequestedDeleteTip: ($) => $.evolve({ deleteTip: true }),
     ClosedDeleteTip: ($) => $.evolve({ deleteTip: false }),
@@ -302,6 +320,7 @@ export const NotePageNoDeps = Html.component({
           deleting: model.deleting,
           online: model.online,
           colors: tagColors(h.queries.tags),
+          pins: h.props.pins,
           deleteTip: model.deleteTip,
         }
       ),

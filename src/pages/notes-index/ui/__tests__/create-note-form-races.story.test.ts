@@ -47,15 +47,42 @@ describe("CreateNoteForm under repeated submits", () => {
       })
   );
 
-  it.effect("lets the user try again after a create fails", () =>
+  it.effect("tries again for the same note after a create fails", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(CreateNoteFormNoDeps, { tag: null });
       s.send(Msg.UpdatedTitle({ title: "Groceries" }))
         .send(Msg.SubmittedForm())
-        .resolve(CreateNote, Msg.FailedCreateNote())
+        .resolve(
+          CreateNote,
+          Msg.FailedCreateNote({ id: "n1", title: "Groceries", tags: [] })
+        )
         .send(Msg.SubmittedForm())
-        .expectExact(CreateNote.make({ title: "Groceries", tags: [] }));
+        .expectExact(
+          CreateNote.make({ id: "n1", title: "Groceries", tags: [] })
+        );
       assert.isFalse(s.model.failed);
+      s.resolve(CreateNote, Msg.SucceededCreateNote({ note: created })).emitted(
+        CreateNoteFormEvents.Created({ note: created })
+      );
+    })
+  );
+
+  it.effect("makes a new note when the title changed since the failure", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(CreateNoteFormNoDeps, { tag: null });
+      s.send(Msg.UpdatedTitle({ title: "Groceries" }))
+        .send(Msg.SubmittedForm())
+        .expectExact(CreateNote)
+        .keepPending(CreateNote)
+        .send(Msg.UpdatedTitle({ title: "Shopping" }))
+        .resolve(
+          CreateNote,
+          Msg.FailedCreateNote({ id: "n1", title: "Groceries", tags: [] })
+        )
+        .send(Msg.SubmittedForm())
+        .expectExact(
+          CreateNote.make({ id: null, title: "Shopping", tags: [] })
+        );
       s.resolve(CreateNote, Msg.SucceededCreateNote({ note: created })).emitted(
         CreateNoteFormEvents.Created({ note: created })
       );

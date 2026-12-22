@@ -11,7 +11,7 @@ import { atUrl, sampleNotes, worstCaseNote } from "#shared/testing";
 
 import { NotePage } from "../note-page.ts";
 
-const props = { id: "groceries", tag: null };
+const props = { id: "groceries", tag: null, pins: [] };
 
 const previewing = (note: Note) =>
   Layer.effect(
@@ -45,14 +45,14 @@ export const NotePageCases = Case.make(NotePage, {
     layer: atUrl(url, Notes.layerUnavailable()),
   },
   worstCase: {
-    props: { id: worstCaseNote.id, tag: worstCaseNote.tags[0]! },
+    props: { id: worstCaseNote.id, tag: worstCaseNote.tags[0]!, pins: [] },
     layer: atUrl(
       `/notes/${worstCaseNote.id}`,
       Notes.layerMemory([worstCaseNote, ...sampleNotes])
     ),
   },
   openedFromTag: {
-    props: { id: "groceries", tag: "shopping" },
+    props: { id: "groceries", tag: "shopping", pins: [] },
     layer: atUrl(fromTag, Notes.layerMemory(sampleNotes)),
   },
 });

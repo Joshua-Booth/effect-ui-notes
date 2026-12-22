@@ -1,16 +1,18 @@
-import { Effect, Match, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { Command } from "effect/ui";
 
-import { Notes, NotesTag } from "#shared/api";
+import { confirmLost, Notes, NotesTag } from "#shared/api";
 import { onDefect } from "#shared/lib";
 
-import { UndoDeleteTagMessage } from "../model/messages.ts";
+import { RestoreTagOutcome } from "../model/messages.ts";
+
+const refetchBudget = "5 seconds";
 
 export class RestoreTag extends Command.Service<RestoreTag>()(
   "notes/RestoreTag",
   {
     args: { tag: Schema.String, ids: Schema.Array(Schema.String) },
-    success: UndoDeleteTagMessage,
+    success: RestoreTagOutcome,
     invalidates: () => [NotesTag],
   }
 ) {
@@ -19,15 +21,23 @@ export class RestoreTag extends Command.Service<RestoreTag>()(
       const notes = yield* Notes;
       return ({ tag, ids }) =>
         notes.restoreTag(tag, ids).pipe(
+          confirmLost(
+            Effect.map(
+              notes.list({ tag }),
+              Option.liftPredicate((tagged) =>
+                tagged.some((note) => ids.includes(note.id))
+              )
+            )
+          ),
           Effect.match({
-            onSuccess: () => UndoDeleteTagMessage.SucceededRestoreTag(),
-            onFailure: (error) =>
-              Match.valueTags(error, {
-                ApiUnavailable: () => UndoDeleteTagMessage.FailedRestoreTag(),
-              }),
+            onSuccess: () => "done" as const,
+            onFailure: () => "failed" as const,
           }),
-          onDefect(UndoDeleteTagMessage.FailedRestoreTag())
+          onDefect("failed" as const)
         );
     })
   );
 }
+
+export const restoreTag = (tag: string, ids: ReadonlyArray<string>) =>
+  RestoreTag.make({ tag, ids }).pipe(Command.afterRefetch(refetchBudget));

@@ -8,7 +8,7 @@ import { Pin, PinOff, Trash2 } from "lucide";
 import { TagNav } from "#widgets/tag-nav";
 
 import { DeleteTagPrompt } from "#features/delete-tag";
-import { pinFailedToast, SetPinned } from "#features/toggle-pin";
+import { PendingPins, withPendingPins } from "#features/toggle-pin";
 
 import { NoteCard, NoteCardSkeleton, NotePreview } from "#entities/note";
 import { colorOf, type TagColors, tagColors, TagLabel } from "#entities/tag";
@@ -34,13 +34,11 @@ import {
   ActionMenu,
   Loading,
   pendingButton,
-  ShowToast,
   SidebarLayout,
   sx,
   visuallyHidden,
 } from "#shared/ui";
 
-import { SetTagColor } from "../api/set-tag-color.ts";
 import { PendingDeletes, withoutPending } from "../model/pending-deletes.ts";
 import { type Group, type ListItem, listItems } from "../model/sections.ts";
 import { t } from "./copy.ts";
@@ -62,19 +60,25 @@ export const NotesIndexMessage = UiSchema.TaggedEnum({
     title: Schema.String,
     focusAfter: Schema.NullOr(Schema.String),
   },
-  SetPinnedResult: { id: Schema.String, failed: Schema.Boolean },
   RequestedTagMenu: {},
   ClosedTagMenu: {},
   PickedTagColor: { color: Schema.NullOr(Schema.String) },
-  TagColorResult: { failed: Schema.Boolean },
   PickedDeleteTag: {},
   CancelledDeleteTag: {},
   ConfirmedDeleteTag: {},
 });
 
 export const NotesIndexEvents = UiSchema.TaggedEnum({
+  RequestedPin: { id: Schema.String, pinned: Schema.Boolean },
+  RequestedTagColor: {
+    tag: Schema.String,
+    color: Schema.NullOr(Schema.String),
+  },
   RequestedDelete: { id: Schema.String, title: Schema.String },
-  RequestedDeleteTag: { tag: Schema.String },
+  RequestedDeleteTag: {
+    tag: Schema.String,
+    ids: Schema.Array(Schema.String),
+  },
 });
 type H = Html.H<typeof NotesIndexMessage.Type>;
 
@@ -363,24 +367,24 @@ const pageHeader = (h: H, state: HeaderState) => {
     );
 };
 
-const tagColorFailedToast = (tag: string) =>
-  ShowToast.make({
-    toast: {
-      id: `tag-color-failed:${normalizeTag(tag)}`,
-      title: t("tagColorFailed"),
-      type: "error",
-    },
-  });
-
 const isEmpty = (
   result: AsyncResult.AsyncResult<ReadonlyArray<unknown>, unknown>
 ) => Option.exists(AsyncResult.value(result), (notes) => notes.length === 0);
+
+const loadedIds = (
+  result: AsyncResult.AsyncResult<ReadonlyArray<Note>, unknown>
+) =>
+  Option.match(AsyncResult.value(result), {
+    onNone: () => [],
+    onSome: (notes) => notes.map((note) => note.id),
+  });
 
 export const NotesIndexPageNoDeps = Html.component({
   name: "NotesIndexPage",
   props: Schema.Struct({
     tag: Schema.NullOr(Schema.String),
     deleting: PendingDeletes,
+    pins: PendingPins,
   }),
   model: Schema.Struct({
     now: Schema.NullOr(Schema.DateTimeUtc),
@@ -433,19 +437,8 @@ export const NotesIndexPageNoDeps = Html.component({
       $.model.tip === key ? $.evolve({ tip: null }) : $.model,
     PickedPin: ($, { id, pinned }) =>
       $.evolve({ openMenu: null })
-        .run(
-          SetPinned.make({ id, pinned }).pipe(
-            Command.map((result) =>
-              NotesIndexMessage.SetPinnedResult({
-                id,
-                failed: result._tag === "FailedSetPinned",
-              })
-            )
-          )
-        )
+        .emit(NotesIndexEvents.RequestedPin({ id, pinned }))
         .viewTransition(["reorder"]),
-    SetPinnedResult: ($, { id, failed }) =>
-      failed ? $.run(pinFailedToast(id).pipe(Command.asNoop)) : $.model,
     PickedDelete: ($, { id, title, focusAfter }) =>
       $.evolve({ openMenu: null })
         .emit(NotesIndexEvents.RequestedDelete({ id, title }))
@@ -455,19 +448,9 @@ export const NotesIndexPageNoDeps = Html.component({
     PickedTagColor: ($, { color }) =>
       $.props.tag === null
         ? $.model
-        : $.evolve({ tagMenuOpen: false }).run(
-            SetTagColor.make({ tag: $.props.tag, color }).pipe(
-              Command.map((result) =>
-                NotesIndexMessage.TagColorResult({
-                  failed: result._tag === "FailedSetTagColor",
-                })
-              )
-            )
+        : $.evolve({ tagMenuOpen: false }).emit(
+            NotesIndexEvents.RequestedTagColor({ tag: $.props.tag, color })
           ),
-    TagColorResult: ($, { failed }) =>
-      failed && $.props.tag !== null
-        ? $.run(tagColorFailedToast($.props.tag).pipe(Command.asNoop))
-        : $.model,
     PickedDeleteTag: ($) => $.evolve({ tagMenuOpen: false, deletingTag: true }),
     CancelledDeleteTag: ($) =>
       $.evolve({ deletingTag: false }).run(
@@ -476,7 +459,12 @@ export const NotesIndexPageNoDeps = Html.component({
     ConfirmedDeleteTag: ($) =>
       $.model.deletingTag && $.props.tag !== null
         ? $.evolve({ deletingTag: false })
-            .emit(NotesIndexEvents.RequestedDeleteTag({ tag: $.props.tag }))
+            .emit(
+              NotesIndexEvents.RequestedDeleteTag({
+                tag: $.props.tag,
+                ids: loadedIds($.queries.notes),
+              })
+            )
             .run(
               AppNavigation.Index.replace({ search: {} }).pipe(Command.asNoop)
             )
@@ -492,7 +480,7 @@ export const NotesIndexPageNoDeps = Html.component({
   ],
   view: (h, { now, openMenu, tagMenuOpen, deletingTag, tip }) => {
     const notes = AsyncResult.map(h.queries.notes, (loaded) =>
-      withoutPending(loaded, h.props.deleting)
+      withPendingPins(withoutPending(loaded, h.props.deleting), h.props.pins)
     );
     return SidebarLayout(h, {
       sidebar: TagNav(h, {
@@ -536,14 +524,7 @@ export const NotesIndexPageNoDeps = Html.component({
 });
 
 export const NotesIndexPage = NotesIndexPageNoDeps.pipe(
-  Component.provide([
-    ListNotes.layer,
-    ListTags.layer,
-    RefreshNotes.layer,
-    SetPinned.layer,
-    SetTagColor.layer,
-    ShowToast.layer,
-  ])
+  Component.provide([ListNotes.layer, ListTags.layer, RefreshNotes.layer])
 );
 
 const narrowRow = "@container notes (max-width: 520px)";

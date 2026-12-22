@@ -28,7 +28,9 @@ describe("CreateNoteForm", () => {
       const s = yield* Story.make(CreateNoteFormNoDeps, { tag: null });
       s.send(Msg.UpdatedTitle({ title: " Groceries " }))
         .send(Msg.SubmittedForm())
-        .expectExact(CreateNote.make({ title: "Groceries", tags: [] }))
+        .expectExact(
+          CreateNote.make({ id: null, title: "Groceries", tags: [] })
+        )
         .resolve(CreateNote, Msg.SucceededCreateNote({ note: created }))
         .emitted(CreateNoteFormEvents.Created({ note: created }));
       assert.strictEqual(s.model.title, "");
@@ -41,7 +43,7 @@ describe("CreateNoteForm", () => {
       s.send(Msg.UpdatedTitle({ title: "Ferry times" }))
         .send(Msg.SubmittedForm())
         .expectExact(
-          CreateNote.make({ title: "Ferry times", tags: ["travel"] })
+          CreateNote.make({ id: null, title: "Ferry times", tags: ["travel"] })
         )
         .resolve(CreateNote, Msg.SucceededCreateNote({ note: ferryTimes }))
         .emitted(CreateNoteFormEvents.Created({ note: ferryTimes }));
@@ -79,7 +81,10 @@ describe("CreateNoteForm", () => {
       s.send(Msg.UpdatedTitle({ title: "Groceries" }))
         .send(Msg.SubmittedForm())
         .expectExact(CreateNote)
-        .resolve(CreateNote, Msg.FailedCreateNote());
+        .resolve(
+          CreateNote,
+          Msg.FailedCreateNote({ id: "n1", title: "Groceries", tags: [] })
+        );
       assert.isTrue(s.model.failed);
       assert.strictEqual(s.model.title, "Groceries");
     })

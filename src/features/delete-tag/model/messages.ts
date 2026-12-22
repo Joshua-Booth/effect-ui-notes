@@ -19,8 +19,4 @@ export const DeleteTagResult = UiSchema.TaggedEnum({
 });
 export type DeleteTagResult = typeof DeleteTagResult.Type;
 
-export const UndoDeleteTagMessage = UiSchema.TaggedEnum({
-  ClickedUndo: {},
-  SucceededRestoreTag: {},
-  FailedRestoreTag: {},
-});
+export const RestoreTagOutcome = Schema.Literals(["done", "failed"]);

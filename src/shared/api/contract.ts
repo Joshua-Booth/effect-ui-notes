@@ -70,6 +70,7 @@ export const Note = Schema.Struct({
 export type Note = typeof Note.Type;
 
 export const NewNote = Schema.Struct({
+  id: Schema.optional(Schema.String.check(Schema.isUUID())),
   title: NoteTitle,
   tags: Schema.optional(NoteDraftTags),
 });

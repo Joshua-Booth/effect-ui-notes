@@ -21,6 +21,7 @@ export class SaveNote extends Command.Service<SaveNote>()("notes/SaveNote", {
             onSuccess: (note) => NoteEditorMessage.SucceededSaveNote({ note }),
             onFailure: (error) =>
               NoteEditorMessage.FailedSaveNote({
+                draft,
                 problem: Match.valueTags(error, {
                   NoteConflict: ({ current }) =>
                     SaveProblem.Conflict({ current }),
@@ -31,7 +32,10 @@ export class SaveNote extends Command.Service<SaveNote>()("notes/SaveNote", {
               }),
           }),
           onDefect(
-            NoteEditorMessage.FailedSaveNote({ problem: SaveProblem.Failed() })
+            NoteEditorMessage.FailedSaveNote({
+              draft,
+              problem: SaveProblem.Failed(),
+            })
           )
         );
     })

@@ -1,81 +1,30 @@
 import { assert, layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
-import { KeyValueStore } from "effect/persistence";
-import { AtomRegistry } from "effect/reactivity";
+import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { AppRoute } from "#shared/routes";
-import { sampleNotes } from "#shared/testing";
-
 import { App, appProps } from "../app.ts";
-import { Held, type HeldCall, heldNotes } from "./held-notes.ts";
-
-const appAt = (url: string) =>
-  Layer.mergeAll(
-    Router.memory({ routes: AppRoute, url }),
-    AtomRegistry.layer,
-    KeyValueStore.layerMemory,
-    heldNotes(sampleNotes)
-  ).pipe(Layer.provideMerge(TestHost.layer()));
-
-type AnyPlay = HtmlPlay.HtmlPlay<any, any, any, any>;
-
-const actionsFor = (title: string) =>
-  HtmlLocator.role("button", { name: `Actions for ${title}` });
-const menuItem = (name: string) => HtmlLocator.role("menuitem", { name });
-const rowLink = (title: string) =>
-  HtmlLocator.role("link", { name: new RegExp(`^${title}`) });
-const body = HtmlLocator.role("textbox", { name: "Note" });
-const save = HtmlLocator.role("button", { name: "Save" });
-const status = Locator.inside(
-  HtmlLocator.role("form", { name: "Edit note" }),
-  Locator.and(HtmlLocator.role("status"), Locator.tag("p"))
-);
-const undo = HtmlLocator.role("button", { name: "Undo" });
-const pinFailed = Locator.text("Couldn't update the pin. Try again.");
-const deletedTrip = HtmlLocator.role("dialog", {
-  name: "Deleted “Trip to Wellington”.",
-});
-const tripFailed = HtmlLocator.role("dialog", {
-  name: "Couldn't delete “Trip to Wellington”. Try again.",
-});
-
-const pick = Effect.fn(function* (play: AnyPlay, title: string, item: string) {
-  yield* play.click(actionsFor(title));
-  yield* play.click(menuItem(item));
-});
-
-const releaseAll = Effect.fn(function* (calls: ReadonlyArray<HeldCall>) {
-  const held = yield* Held;
-  for (const call of calls) {
-    yield* held.release(call);
-    yield* TestHost.settle;
-  }
-});
-
-const failAll = Effect.fn(function* (calls: ReadonlyArray<HeldCall>) {
-  const held = yield* Held;
-  for (const call of calls) {
-    yield* held.fail(call);
-    yield* TestHost.settle;
-  }
-});
-
-const releaseInTurn = Effect.fn(function* (method: HeldCall["method"]) {
-  const held = yield* Held;
-  for (let calls = held.waiting(method); calls.length > 0;) {
-    yield* releaseAll(calls);
-    calls = held.waiting(method);
-  }
-});
-
-const liveIds = Effect.gen(function* () {
-  const held = yield* Held;
-  return (yield* held.server.list({})).map((note) => note.id);
-});
+import {
+  actionsFor,
+  appAt,
+  body,
+  deletedTrip,
+  failAll,
+  liveIds,
+  menuItem,
+  pick,
+  pinFailed,
+  releaseAll,
+  releaseInTurn,
+  rowLink,
+  save,
+  status,
+  tripFailed,
+  undo,
+} from "./held-app.ts";
+import { Held } from "./held-notes.ts";
 
 layer(appAt("/"), { buildPerTest: true })("App races on the list", (it) => {
   it.effect(

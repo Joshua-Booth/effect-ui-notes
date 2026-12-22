@@ -6,7 +6,7 @@ import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { titleProblem, titleProblemText } from "#entities/note";
 import { TagColors } from "#entities/tag";
 
-import { Note } from "#shared/api";
+import { Note, type NoteDraft } from "#shared/api";
 import { color, focus, fontSize, space } from "#shared/tokens.stylex";
 import { pendingButton, sx, TextAreaField, TextField } from "#shared/ui";
 
@@ -17,6 +17,7 @@ import {
   canAutosave,
   canSave,
   draftFrom,
+  isOwnSave,
   leaveStep,
   NoteEditorModel,
   pendingTagProblem,
@@ -25,8 +26,10 @@ import {
   saveStatus,
   shownProblem,
   takesNewer,
+  takesOwnSave,
   toDraft,
   unsaved,
+  withLost,
   withTag,
 } from "../model/draft.ts";
 import { askingToLeave, Leave, savingToLeave } from "../model/leave.ts";
@@ -59,17 +62,20 @@ const silent = () => Component.noop;
 
 const requestSave = NoteEditorDef.update(($) =>
   canSave($.model) && !$.props.deleting
-    ? $.evolve({ saving: true, problem: null }).run(
+    ? $.evolve({ saving: true, reconnected: false, problem: null }).run(
         SaveNote.make({ id: $.model.base.id, draft: toDraft($.model) })
       )
     : $.model
 );
 
+const rebaseOn = (note: Note) =>
+  NoteEditorDef.update(($) =>
+    $.evolve({ base: note, lost: [], problem: null })
+  );
+
 const keepMine = NoteEditorDef.update(($) => {
   const current = conflictingNote($.model.problem);
-  return current === null
-    ? $.model
-    : $.combine(($) => $.evolve({ base: current, problem: null }), requestSave);
+  return current === null ? $.model : $.combine(rebaseOn(current), requestSave);
 });
 
 const useSaved = NoteEditorDef.update(($) => {
@@ -131,14 +137,18 @@ const leaveFor = (attempt: Router.Attempt) =>
     }
   });
 
+const finishAskedLeave = NoteEditorDef.update(($) => {
+  const attempt = askingToLeave($.model.leave);
+  return attempt === null ? $.model : $.combine(leaveFor(attempt));
+});
+
 // Back online, the editor saves what it couldn't, and finishes a leave the
 // user started while offline, as it would have had the save gone through.
-const reconnect = NoteEditorDef.update(($) => {
-  const attempt = askingToLeave($.model.leave);
-  return attempt === null
-    ? $.combine(requestSave)
-    : $.combine(leaveFor(attempt));
-});
+const reconnect = NoteEditorDef.update(($) =>
+  $.combine(
+    askingToLeave($.model.leave) === null ? requestSave : finishAskedLeave
+  )
+);
 
 const leaveAfterSave = NoteEditorDef.update(($) => {
   const attempt = savingToLeave($.model.leave);
@@ -152,6 +162,43 @@ const askAfterFailedSave = NoteEditorDef.update(($) => {
     $.props.deleting ? leaveFor(attempt) : askBeforeLeaving(attempt)
   );
 });
+
+const saveAgain = NoteEditorDef.update(($) =>
+  $.combine(
+    canSave($.model) && !$.props.deleting ? requestSave : askAfterFailedSave
+  )
+);
+
+// The server already has an earlier save of this draft, so only what was typed
+// since is left to save.
+const saveTheRest = NoteEditorDef.update(($) =>
+  $.combine(
+    savingToLeave($.model.leave) === null ? requestSave : leaveAfterSave
+  )
+);
+
+const failSave = (draft: NoteDraft, problem: SaveProblem) =>
+  NoteEditorDef.update(($) => {
+    const { lost, reconnected } = $.model;
+    const settled = NoteEditorDef.update(($) =>
+      $.evolve({
+        saving: false,
+        reconnected: false,
+        lost: withLost(lost, draft, problem),
+        problem,
+      })
+    );
+    const current = conflictingNote(problem);
+    if (current !== null && isOwnSave($.model, current))
+      return $.combine(settled, rebaseOn(current), saveTheRest);
+    // The save may have been sent before the connection came back.
+    return $.combine(
+      settled,
+      reconnected && problem._tag === "Unavailable"
+        ? saveAgain
+        : askAfterFailedSave
+    );
+  });
 
 const leaveWithoutSaving = NoteEditorDef.update(($) => {
   const attempt = askingToLeave($.model.leave);
@@ -246,6 +293,7 @@ export const NoteEditorNoDeps = NoteEditorDef.make({
     edits: 0,
     saving: false,
     online: true,
+    reconnected: false,
     problem: null,
     leave: null,
   }),
@@ -262,30 +310,39 @@ export const NoteEditorNoDeps = NoteEditorDef.make({
     ToggledTagList: ($, { open }) => $.evolve({ tagsOpen: open }),
     RequestedSave: ($) => $.combine(stay, refuseBadTitle, requestSave),
     SucceededSaveNote: ($, { note }) =>
-      $.combine(($) => $.evolve({ base: note, saving: false }), leaveAfterSave),
-    FailedSaveNote: ($, { problem }) =>
       $.combine(
-        ($) => $.evolve({ saving: false, problem }),
-        askAfterFailedSave
+        ($) => $.evolve({ saving: false, reconnected: false }),
+        rebaseOn(note),
+        leaveAfterSave
       ),
+    FailedSaveNote: ($, { draft, problem }) =>
+      $.combine(failSave(draft, problem)),
     ClickedKeepMine: ($) => $.combine(stay, keepMine),
     ClickedTakeTheirs: ($) => $.combine(stay, useSaved),
     AttemptedLeave: ($, { attempt }) => $.combine(leaveFor(attempt)),
     ClickedStay: ($) =>
       $.evolve({ leave: null }).run(HtmlCommand.focus(EditFormRef, silent)),
     ClickedLeaveWithoutSaving: leaveWithoutSaving,
-    ReceivedNote: ($, { note }) =>
-      takesNewer($.model, note) ? $.evolve(draftFrom(note)) : $.model,
+    ReceivedNote: ($, { note }) => {
+      if (takesOwnSave($.model, note))
+        return $.combine(rebaseOn(note), finishAskedLeave);
+      return takesNewer($.model, note) ? $.evolve(draftFrom(note)) : $.model;
+    },
     ChangedConnectivity: ($, { online }) =>
       online && !$.model.online
-        ? $.combine(($) => $.evolve({ online }), reconnect)
-        : $.evolve({ online }),
+        ? $.combine(
+            ($) => $.evolve({ online, reconnected: $.model.saving }),
+            reconnect
+          )
+        : $.evolve({ online, reconnected: online && $.model.reconnected }),
   },
   subscriptions: ({ model, props }) => [
     HtmlSubscription.onConnectivity((online) =>
       NoteEditorMessage.ChangedConnectivity({ online })
     ),
-    props.note.version > model.base.version &&
+    // It ends once it has sent the note, so it starts only when the editor
+    // would take it.
+    (takesOwnSave(model, props.note) || takesNewer(model, props.note)) &&
       Subscription.make("newer-note", props.note.version, () =>
         Stream.make(NoteEditorMessage.ReceivedNote({ note: props.note }))
       ),

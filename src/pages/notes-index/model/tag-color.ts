@@ -7,3 +7,16 @@ export const withTagColor = (tag: string, color: string | null) => {
       summary.name === name ? { ...summary, color } : summary
     );
 };
+
+// The server keeps colours in lowercase.
+export const hasTagColor = (
+  tags: ReadonlyArray<TagSummary>,
+  tag: string,
+  color: string | null
+) => {
+  const name = normalizeTag(tag);
+  const saved = color?.toLowerCase() ?? null;
+  return tags.some(
+    (summary) => summary.name === name && summary.color === saved
+  );
+};

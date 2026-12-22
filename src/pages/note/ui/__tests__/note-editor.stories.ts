@@ -1,4 +1,4 @@
-import { expect, waitFor } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { NoteEditorCases, theirs } from "./note-editor.cases.ts";
 
@@ -20,6 +20,7 @@ export const Offline = meta.story({
 export const InvalidTitle = meta.story(fromCase(NoteEditorCases.invalidTitle));
 export const Unavailable = meta.story(fromCase(NoteEditorCases.unavailable));
 export const Deleted = meta.story(fromCase(NoteEditorCases.deleted));
+export const BroughtBack = meta.story(fromCase(NoteEditorCases.broughtBack));
 export const Conflict = meta.story(fromCase(NoteEditorCases.conflict));
 export const TagNotAdded = meta.story(fromCase(NoteEditorCases.tagNotAdded));
 export const KnownTags = meta.story(fromCase(NoteEditorCases.knownTags));
@@ -171,5 +172,33 @@ PickingTags.test(
       "home office",
       "Create “ho”",
     ]);
+  }
+);
+
+Deleted.test(
+  "offers to try again as well as the way back, and says the same if it's still gone",
+  async ({ canvas, userEvent }) => {
+    const panel = canvas.getByRole("alert");
+    await expect(
+      within(panel).getByRole("link", { name: "Back to all notes" })
+    ).toBeVisible();
+    await userEvent.click(
+      within(panel).getByRole("button", { name: "Try again" })
+    );
+    await expect(
+      await canvas.findByText(/^This note was deleted on another device/)
+    ).toBeVisible();
+    await expect(canvas.getByRole("textbox", { name: "Note" })).toHaveValue(
+      "Oat milk"
+    );
+  }
+);
+
+BroughtBack.test(
+  "saves a note that was brought back since",
+  async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+    await expect(await canvas.findByText("All changes saved")).toBeVisible();
+    await expect(canvas.queryByRole("alert")).toBeNull();
   }
 );

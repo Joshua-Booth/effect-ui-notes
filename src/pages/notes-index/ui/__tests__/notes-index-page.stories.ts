@@ -16,9 +16,6 @@ export const Failed = meta.story(fromCase(NotesIndexPageCases.failed));
 export const Empty = meta.story(fromCase(NotesIndexPageCases.empty));
 export const List = meta.story(fromCase(NotesIndexPageCases.list));
 export const WithPinned = meta.story(fromCase(NotesIndexPageCases.withPinned));
-export const ServerGoesDown = meta.story(
-  fromCase(NotesIndexPageCases.serverGoesDown)
-);
 export const Tagged = meta.story(fromCase(NotesIndexPageCases.tagged));
 export const TaggedEmpty = meta.story(
   fromCase(NotesIndexPageCases.taggedEmpty)
@@ -205,58 +202,6 @@ List.test(
   }
 );
 
-List.test(
-  "pins from the menu at once, and keeps focus on the button as the note moves",
-  async ({ canvas, userEvent }) => {
-    const trigger = await canvas.findByRole(
-      "button",
-      actionsFor("Reading list")
-    );
-    trigger.focus();
-    await userEvent.keyboard("{ArrowDown}");
-    await waitFor(() =>
-      expect(canvas.getByRole("menuitem", { name: "Pin" })).toHaveFocus()
-    );
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() =>
-      expect(
-        canvas.getByRole("heading", { name: "Pinned" }).closest("li")
-      ).toContainElement(trigger)
-    );
-    await waitFor(() => expect(trigger).toHaveFocus());
-
-    await userEvent.keyboard("{ArrowDown}");
-    await waitFor(() =>
-      expect(canvas.getByRole("menuitem", { name: "Unpin" })).toHaveFocus()
-    );
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() =>
-      expect(canvas.queryByRole("heading", { name: "Pinned" })).toBeNull()
-    );
-    await waitFor(() => expect(trigger).toHaveFocus());
-  }
-);
-
-ServerGoesDown.test(
-  "puts a failed pin back and keeps the list when it can't reload",
-  async ({ canvas, userEvent }) => {
-    await openMenu(canvas, userEvent.keyboard, "Reading list");
-    await userEvent.click(await menuItem(canvas, "Pin"));
-    await expect(
-      await canvas.findByText(
-        "Couldn't refresh your notes, so this list may be out of date."
-      )
-    ).toBeVisible();
-    await waitFor(() =>
-      expect(canvas.queryByRole("heading", { name: "Pinned" })).toBeNull()
-    );
-    await expect(canvas.getByRole("list", { name: "All notes" })).toBeVisible();
-    await expect(
-      canvas.getByRole("link", { name: "travel, 1 note" })
-    ).toBeVisible();
-  }
-);
-
 Tagged.test("shows only notes with the tag", async ({ canvas }) => {
   await expect(
     await canvas.findByRole("heading", { name: "Notes tagged “travel”" })
@@ -266,37 +211,3 @@ Tagged.test("shows only notes with the tag", async ({ canvas }) => {
   ).toBeVisible();
   await expect(canvas.queryByRole("link", { name: /Groceries/ })).toBeNull();
 });
-
-Tagged.test(
-  "offers the tag's colours in its menu, with the current one ticked",
-  async ({ canvas, userEvent }) => {
-    const openTagMenu = async () => {
-      const trigger = await canvas.findByRole("button", {
-        name: "Tag options",
-      });
-      trigger.focus();
-      await userEvent.keyboard("{Enter}");
-      return canvas.findByRole("menu");
-    };
-    const menu = await openTagMenu();
-    const colours = within(menu).getByRole("group", { name: "Colour" });
-    await expect(within(colours).getAllByRole("menuitemradio")).toHaveLength(8);
-    await expect(
-      within(colours).getByRole("menuitemradio", { name: "No colour" })
-    ).toHaveAttribute("aria-checked", "true");
-
-    const green = within(colours).getByRole("menuitemradio", {
-      name: "Green",
-    });
-    await waitFor(() =>
-      expect(getComputedStyle(green).pointerEvents).not.toBe("none")
-    );
-    await userEvent.click(green);
-    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
-
-    const reopened = await openTagMenu();
-    await expect(
-      within(reopened).getByRole("menuitemradio", { name: "Green" })
-    ).toHaveAttribute("aria-checked", "true");
-  }
-);

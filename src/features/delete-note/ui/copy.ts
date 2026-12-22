@@ -5,7 +5,6 @@ export const en = {
   tip: "Delete",
   failed: "Couldn't delete “{{title}}”. Try again.",
   deleted: "Deleted “{{title}}”.",
-  undo: "Undo",
   undoFailed: "Couldn't bring the note back. Try again.",
   undoGone: "This note can't be brought back.",
 } as const;

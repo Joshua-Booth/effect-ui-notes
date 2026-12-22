@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeNote } from "#shared/testing";
 
-import { withPinned } from "../pinned.ts";
+import { withPendingPins } from "../pinned.ts";
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 
@@ -19,10 +19,25 @@ const notes = [
   makeNote({ id: "d", title: "D", updatedAt: at("2026-12-02T09:00:00Z") }),
 ];
 
+const withPinned = (id: string, wanted: boolean) => (list: typeof notes) =>
+  withPendingPins(list, [{ id, sent: !wanted, wanted }]);
+
 const order = (list: ReadonlyArray<{ id: string; pinned: boolean }>) =>
   list.map(({ id, pinned }) => `${id}${pinned ? "*" : ""}`);
 
-describe("withPinned", () => {
+describe("withPendingPins", () => {
+  it("gives back the list it was given when no pin is on its way", () => {
+    expect(withPendingPins(notes, [])).toBe(notes);
+  });
+
+  it("shows every pin still on its way", () => {
+    const pins = [
+      { id: "a", sent: true, wanted: true },
+      { id: "b", sent: false, wanted: false },
+    ];
+    expect(order(withPendingPins(notes, pins))).toEqual(["a*", "c", "d", "b"]);
+  });
+
   it("moves a newly pinned note among the pinned ones, newest first", () => {
     expect(order(withPinned("c", true)(notes))).toEqual(["c*", "b*", "a", "d"]);
   });

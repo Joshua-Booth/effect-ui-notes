@@ -1,4 +1,5 @@
 export { RefreshNotes } from "./commands/refresh-notes.ts";
+export { confirmLost } from "./confirm-lost.ts";
 export {
   normalizeTag,
   normalizeTags,

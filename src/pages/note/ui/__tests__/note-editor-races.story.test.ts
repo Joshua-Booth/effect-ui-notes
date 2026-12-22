@@ -13,11 +13,11 @@ import {
   saveStatus,
   unsaved,
 } from "../../model/draft.ts";
-import { savingToLeave } from "../../model/leave.ts";
+import { askingToLeave, savingToLeave } from "../../model/leave.ts";
 import { NoteEditorMessage as Msg } from "../../model/messages.ts";
 import { SaveProblem } from "../../model/save-problem.ts";
 import { NoteEditorNoDeps } from "../note-editor.ts";
-import { note, theirs, toIndex } from "./note-editor.cases.ts";
+import { note, theirs, toIndex, oatMilk } from "./note-editor.cases.ts";
 
 const props = { note, deleting: false };
 const block = 'effect/ui/Router/blocked:"note-editor"';
@@ -43,13 +43,30 @@ const saveName = saveOf("", []).name;
 const saveResults = (draft: NoteDraft) => [
   Msg.SucceededSaveNote({ note: savedFrom(draft) }),
   Msg.FailedSaveNote({
+    draft,
     problem: SaveProblem.Conflict({
       current: { ...theirs, version: draft.version + 1 },
     }),
   }),
   Msg.FailedSaveNote({
+    draft,
     problem: SaveProblem.Unavailable({ reason: "offline" }),
   }),
+];
+
+// A conflict with the very draft it sent is the editor's own save if an earlier
+// answer was lost, and somebody else's if not.
+const ownSave = (draft: NoteDraft) =>
+  Msg.FailedSaveNote({
+    draft,
+    problem: SaveProblem.Conflict({ current: savedFrom(draft) }),
+  });
+
+const rareSaveResults = (draft: NoteDraft) => [
+  ...saveResults(draft),
+  ownSave(draft),
+  ownSave(draft),
+  Msg.FailedSaveNote({ draft, problem: SaveProblem.Deleted() }),
 ];
 
 const typing = [
@@ -67,15 +84,31 @@ const moves = (model: NoteEditorModel) =>
     ? [...typing, Msg.AttemptedLeave({ attempt: toIndex })]
     : typing;
 
+const movesWithConnection = (model: NoteEditorModel) => [
+  ...moves(model),
+  Msg.UpdatedBody({ body: note.body }),
+  Msg.ChangedConnectivity({ online: !model.online }),
+];
+
+const finishesLeave = (before: NoteEditorModel, message: Msg) => {
+  switch (message._tag) {
+    case "AttemptedLeave":
+      return true;
+    case "SucceededSaveNote":
+    case "FailedSaveNote":
+      return savingToLeave(before.leave) !== null;
+    case "ChangedConnectivity":
+      return askingToLeave(before.leave) !== null;
+    default:
+      return false;
+  }
+};
+
 const leftNow = (
   before: NoteEditorModel,
   after: NoteEditorModel,
   message: Msg
-) =>
-  after.leave === null &&
-  (message._tag === "AttemptedLeave" ||
-    (message._tag === "SucceededSaveNote" &&
-      savingToLeave(before.leave) !== null));
+) => after.leave === null && finishesLeave(before, message);
 
 const pickFrom = <A>(items: ReadonlyArray<A>) =>
   Arbitrary.map(
@@ -123,7 +156,10 @@ const conflicted = Effect.gen(function* () {
     .expectExact(SaveNote)
     .resolve(
       SaveNote,
-      Msg.FailedSaveNote({ problem: SaveProblem.Conflict({ current: theirs }) })
+      Msg.FailedSaveNote({
+        draft: oatMilk,
+        problem: SaveProblem.Conflict({ current: theirs }),
+      })
     );
   return s;
 });
@@ -306,14 +342,19 @@ describe("NoteEditor under repeated and overlapping input", () => {
   it.effect("keeps those rules over long random sessions", () =>
     Story.check(NoteEditorNoDeps, props, {
       ...editorRules,
-      messages: (model) => pickFrom(moves(model)),
+      messages: (model) => pickFrom(movesWithConnection(model)),
       commands: [
-        [SaveNote, { success: ({ draft }) => pickFrom(saveResults(draft)) }],
+        [
+          SaveNote,
+          { success: ({ draft }) => pickFrom(rareSaveResults(draft)) },
+        ],
         [HtmlCommand.Focus, { success: Arbitrary.Constant({ found: true }) }],
         [Router.Retry, { success: Arbitrary.Constant("navigated" as const) }],
       ],
       seed: 20261203,
-      runs: 300,
+      runs: 600,
+      // Short sessions never get as far as a save that finds its own copy.
+      size: 100,
     })
   );
 });

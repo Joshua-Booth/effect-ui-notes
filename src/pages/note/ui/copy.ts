@@ -31,7 +31,8 @@ export const en = {
   useSaved: "Use the saved version",
   deletedTitle:
     "This note was deleted on another device or tab, so your changes can't be saved.",
-  deletedHint: "Copy anything you want to keep before you leave this page.",
+  deletedHint:
+    "If you've brought it back, try again. If not, copy anything you want to keep before you leave this page.",
   backToAll: "Back to all notes",
   leaveChanges: "Your changes aren't saved.",
   leaveChangesHint: "If you leave now, you'll lose them.",

@@ -2,7 +2,7 @@ import { DateTime, type Layer } from "effect";
 import { Router } from "effect/ui";
 import { Case } from "effect/ui/testing";
 
-import { type Note, Notes } from "#shared/api";
+import { type Note, type NoteDraft, Notes } from "#shared/api";
 import { atUrl } from "#shared/testing";
 
 import { Leave } from "../../model/leave.ts";
@@ -48,9 +48,18 @@ const cleanModel = {
   tagRefusals: 0,
   edits: 0,
   saving: false,
+  lost: [],
   online: true,
+  reconnected: false,
   problem: null,
   leave: null,
+};
+
+export const oatMilk: NoteDraft = {
+  title: note.title,
+  body: "Oat milk",
+  tags: note.tags,
+  version: note.version,
 };
 
 const editedModel = { ...cleanModel, body: "Oat milk", edits: 1 };
@@ -116,6 +125,11 @@ export const NoteEditorCases = Case.make(NoteEditor, {
     props: { note, deleting: false },
     model: { ...editedModel, problem: SaveProblem.Deleted() },
     layer: editorAt(Notes.layerMemory([])),
+  },
+  broughtBack: {
+    props: { note, deleting: false },
+    model: { ...editedModel, problem: SaveProblem.Deleted() },
+    layer: editorAt(Notes.layerMemory([note])),
   },
   leavePrompt: {
     props: { note, deleting: false },

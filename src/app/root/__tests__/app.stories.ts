@@ -1,4 +1,4 @@
-import { expect, waitFor, within } from "storybook/test";
+import { expect, type screen, waitFor, within } from "storybook/test";
 import { page } from "vitest/browser";
 
 import { AppCases } from "./app.cases.ts";
@@ -19,8 +19,13 @@ export const OfflineInALongerLanguage = meta.story({
   beforeEach: offlineBrowser,
   globals: { locale: "en-XA" },
 });
+export const NothingPinned = meta.story(fromCase(AppCases.nothingPinned));
+export const ServerGoesDown = meta.story(fromCase(AppCases.serverGoesDown));
+export const CannotRestore = meta.story(fromCase(AppCases.cannotRestore));
+export const SlowRestore = meta.story(fromCase(AppCases.slowRestore));
 export const Note = meta.story(fromCase(AppCases.note));
 export const NotFound = meta.story(fromCase(AppCases.notFound));
+export const Tagged = meta.story(fromCase(AppCases.tagged));
 export const TaggedMixedCase = meta.story(fromCase(AppCases.taggedMixedCase));
 export const SidebarClosed = meta.story(fromCase(AppCases.sidebarClosed));
 
@@ -162,6 +167,152 @@ Index.test(
       name: "Deleted “Groceries”.",
     });
     await waitFor(() => expect(toast).toBeVisible());
+  }
+);
+
+NothingPinned.test(
+  "pins from the menu at once, and keeps focus on the button as the note moves",
+  async ({ canvas, userEvent }) => {
+    const trigger = await canvas.findByRole("button", {
+      name: "Actions for Reading list",
+    });
+    trigger.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(canvas.getByRole("menuitem", { name: "Pin" })).toHaveFocus()
+    );
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("heading", { name: "Pinned" }).closest("li")
+      ).toContainElement(trigger)
+    );
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(canvas.getByRole("menuitem", { name: "Unpin" })).toHaveFocus()
+    );
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(canvas.queryByRole("heading", { name: "Pinned" })).toBeNull()
+    );
+    await waitFor(() => expect(trigger).toHaveFocus());
+  }
+);
+
+ServerGoesDown.test(
+  "puts a failed pin back, says so, and keeps the list when it can't reload",
+  async ({ canvas, userEvent }) => {
+    const trigger = await canvas.findByRole("button", {
+      name: "Actions for Reading list",
+    });
+    trigger.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(canvas.getByRole("menuitem", { name: "Pin" })).toHaveFocus()
+    );
+    await userEvent.keyboard("{Enter}");
+    const failure = await canvas.findByRole("dialog", {
+      name: "Couldn't update the pin. Try again.",
+    });
+    await waitFor(() => expect(failure).toBeVisible());
+    await expect(
+      canvas.getByText(
+        "Couldn't refresh your notes, so this list may be out of date."
+      )
+    ).toBeVisible();
+    await expect(canvas.queryByRole("heading", { name: "Pinned" })).toBeNull();
+    await expect(canvas.getByRole("list", { name: "All notes" })).toBeVisible();
+    await expect(
+      canvas.getByRole("link", { name: "travel, 1 note" })
+    ).toBeVisible();
+  }
+);
+
+const deleteGroceries = async (
+  canvas: Pick<typeof screen, "findByRole">,
+  userEvent: {
+    readonly click: (element: Element) => Promise<void>;
+    readonly keyboard: (text: string) => Promise<void>;
+  }
+) => {
+  const trigger = await canvas.findByRole("button", {
+    name: "Actions for Groceries",
+  });
+  trigger.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  const remove = await canvas.findByRole("menuitem", { name: "Delete" });
+  await waitFor(() =>
+    expect(getComputedStyle(remove).pointerEvents).not.toBe("none")
+  );
+  await userEvent.click(remove);
+  const toast = await canvas.findByRole("dialog", {
+    name: "Deleted “Groceries”.",
+  });
+  await waitFor(() => expect(toast).toBeVisible());
+  return toast;
+};
+
+CannotRestore.test(
+  "says plainly when the note can't come back, and keeps Undo",
+  async ({ canvas, userEvent }) => {
+    const toast = await deleteGroceries(canvas, userEvent);
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(toast).toHaveAccessibleDescription(
+        "Couldn't bring the note back. Try again."
+      )
+    );
+    await expect(canvas.getByRole("button", { name: "Undo" })).toBeVisible();
+  }
+);
+
+SlowRestore.test(
+  "brings the note back even when the toast is dismissed and gone first",
+  async ({ canvas, userEvent }) => {
+    const toast = await deleteGroceries(canvas, userEvent);
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(toast).not.toBeInTheDocument());
+    await expect(canvas.queryByRole("link", { name: /^Groceries/ })).toBeNull();
+    await expect(
+      await canvas.findByRole("link", { name: /^Groceries/ }, { timeout: 3000 })
+    ).toBeVisible();
+  }
+);
+
+Tagged.test(
+  "offers the tag's colours in its menu, with the current one ticked",
+  async ({ canvas, userEvent }) => {
+    const openTagMenu = async () => {
+      const trigger = await canvas.findByRole("button", {
+        name: "Tag options",
+      });
+      trigger.focus();
+      await userEvent.keyboard("{Enter}");
+      return canvas.findByRole("menu");
+    };
+    const menu = await openTagMenu();
+    const colours = within(menu).getByRole("group", { name: "Colour" });
+    await expect(within(colours).getAllByRole("menuitemradio")).toHaveLength(8);
+    await expect(
+      within(colours).getByRole("menuitemradio", { name: "No colour" })
+    ).toHaveAttribute("aria-checked", "true");
+
+    const green = within(colours).getByRole("menuitemradio", {
+      name: "Green",
+    });
+    await waitFor(() =>
+      expect(getComputedStyle(green).pointerEvents).not.toBe("none")
+    );
+    await userEvent.click(green);
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull());
+
+    const reopened = await openTagMenu();
+    await expect(
+      within(reopened).getByRole("menuitemradio", { name: "Green" })
+    ).toHaveAttribute("aria-checked", "true");
   }
 );
 

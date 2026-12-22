@@ -9,6 +9,7 @@ export const en = {
   sidebarShortcutApple: "⌘\\",
   notifications: "Notifications",
   dismiss: "Dismiss",
+  undo: "Undo",
   offline: "You're offline.",
   offlineDetail: "Changes can't be saved until you reconnect.",
   backOnline: "You're back online.",

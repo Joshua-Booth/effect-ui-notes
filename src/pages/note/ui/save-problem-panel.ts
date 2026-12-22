@@ -31,20 +31,21 @@ export const SaveProblemPanel = (h: H, problem: SaveProblem) =>
 const title = (h: H, text: string) =>
   h.p.class(sx(styles.title)).children(text);
 
-const retry = (h: H, text: string) => [
-  title(h, text),
+const tryAgain = (h: H) =>
   h.div
     .class(sx(styles.actions))
     .children(
       button(h, "primary")
         .on("click", NoteEditorMessage.RequestedSave())
         .children(t("tryAgain"))
-    ),
-];
+    );
+
+const retry = (h: H, text: string) => [title(h, text), tryAgain(h)];
 
 const deleted = (h: H) => [
   title(h, t("deletedTitle")),
   h.p.class(sx(styles.text)).children(t("deletedHint")),
+  tryAgain(h),
   link(h, AppRoute.Index.href()).children(t("backToAll")),
 ];
 

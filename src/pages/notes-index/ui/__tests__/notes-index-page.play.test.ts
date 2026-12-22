@@ -1,4 +1,4 @@
-import { expect, layer } from "@effect/vitest";
+import { layer } from "@effect/vitest";
 import { DateTime, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -25,6 +25,7 @@ layer(
         const play = yield* HtmlPlay.make(NotesIndexPage, {
           tag: null,
           deleting: { notes: [], tags: [] },
+          pins: [],
         });
 
         yield* play.expect(Locator.text("Edited 5 minutes ago")).toExist();
@@ -38,7 +39,6 @@ layer(
 });
 
 const tagOptions = HtmlLocator.role("button", { name: "Tag options" });
-const colorItem = (name: string) => HtmlLocator.role("menuitemradio", { name });
 
 layer(
   atUrl("/?tag=shopping", Notes.layerMemory(sampleNotes)).pipe(
@@ -46,32 +46,6 @@ layer(
   ),
   { buildPerTest: true }
 )("NotesIndexPage's tag menu", (it) => {
-  it.effect("saves the colour picked from the tag's menu", () =>
-    Effect.gen(function* () {
-      const notes = yield* Notes;
-      const play = yield* HtmlPlay.make(NotesIndexPage, {
-        tag: "shopping",
-        deleting: { notes: [], tags: [] },
-      });
-
-      yield* play.click(tagOptions);
-      yield* play
-        .expect(colorItem("No colour"))
-        .toHaveAttribute("aria-checked", "true");
-      yield* play.click(colorItem("Blue"));
-      yield* play.expect(colorItem("Blue")).toBeAbsent();
-
-      const tags = yield* notes.listTags();
-      expect(tags.find((tag) => tag.name === "shopping")?.color).toBe(
-        "#0090ff"
-      );
-      yield* play.click(tagOptions);
-      yield* play
-        .expect(colorItem("Blue"))
-        .toHaveAttribute("aria-checked", "true");
-    })
-  );
-
   it.effect(
     "asks before deleting the tag, and Cancel puts focus back on the menu button",
     () =>
@@ -79,6 +53,7 @@ layer(
         const play = yield* HtmlPlay.make(NotesIndexPage, {
           tag: "shopping",
           deleting: { notes: [], tags: [] },
+          pins: [],
         });
         const prompt = HtmlLocator.role("group", {
           name: "Delete the tag “shopping”?",

@@ -9,6 +9,7 @@ import { color, fontSize, space } from "#shared/tokens.stylex";
 import { pendingButton, sx, TextField } from "#shared/ui";
 
 import { CreateNote } from "../api/create-note.ts";
+import { CreateAttempt, retriedId } from "../model/create-attempt.ts";
 import {
   CreateNoteFormEvents,
   CreateNoteFormMessage,
@@ -26,6 +27,7 @@ export const CreateNoteFormNoDeps = Html.component({
     title: Schema.String,
     submitted: Schema.Boolean,
     failed: Schema.Boolean,
+    failedAttempt: Schema.NullOr(CreateAttempt),
     creating: Schema.Boolean,
     refusals: Schema.Int,
   }),
@@ -36,6 +38,7 @@ export const CreateNoteFormNoDeps = Html.component({
     title: "",
     submitted: false,
     failed: false,
+    failedAttempt: null,
     creating: false,
     refusals: 0,
   }),
@@ -43,11 +46,15 @@ export const CreateNoteFormNoDeps = Html.component({
     UpdatedTitle: ($, { title }) => $.evolve({ title }),
     SubmittedForm: ($) => {
       if ($.model.creating) return $.model;
+      const note = {
+        title: $.model.title.trim(),
+        tags: $.props.tag === null ? [] : [$.props.tag],
+      };
       return titleProblem($.model.title) === null
         ? $.evolve({ submitted: true, failed: false, creating: true }).run(
             CreateNote.make({
-              title: $.model.title.trim(),
-              tags: $.props.tag === null ? [] : [$.props.tag],
+              id: retriedId($.model.failedAttempt, note),
+              ...note,
             })
           )
         : $.evolve({ submitted: true, refusals: increment }).run(
@@ -55,10 +62,18 @@ export const CreateNoteFormNoDeps = Html.component({
           );
     },
     SucceededCreateNote: ($, { note }) =>
-      $.evolve({ title: "", submitted: false, creating: false }).emit(
-        CreateNoteFormEvents.Created({ note })
-      ),
-    FailedCreateNote: ($) => $.evolve({ failed: true, creating: false }),
+      $.evolve({
+        title: "",
+        submitted: false,
+        failedAttempt: null,
+        creating: false,
+      }).emit(CreateNoteFormEvents.Created({ note })),
+    FailedCreateNote: ($, { id, title, tags }) =>
+      $.evolve({
+        failed: true,
+        failedAttempt: { id, title, tags },
+        creating: false,
+      }),
   },
   view: (h, model) => {
     const { creating } = model;
