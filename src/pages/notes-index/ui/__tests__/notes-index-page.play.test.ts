@@ -26,6 +26,7 @@ layer(
           tag: null,
           deleting: { notes: [], tags: [] },
           pins: [],
+          creation: null,
         });
 
         yield* play.expect(Locator.text("Edited 5 minutes ago")).toExist();
@@ -54,6 +55,7 @@ layer(
           tag: "shopping",
           deleting: { notes: [], tags: [] },
           pins: [],
+          creation: null,
         });
         const prompt = HtmlLocator.role("group", {
           name: "Delete the tag “shopping”?",

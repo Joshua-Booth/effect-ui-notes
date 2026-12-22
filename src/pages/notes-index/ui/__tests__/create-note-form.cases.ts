@@ -1,38 +1,24 @@
-import { Case } from "effect/ui/testing";
+import type { Creation } from "../../model/creations.ts";
 
-import { Notes } from "#shared/api";
+import { Case } from "effect/ui/testing";
 
 import { CreateNoteFormMessage } from "../../model/messages.ts";
 import { CreateNoteForm } from "../create-note-form.ts";
 
-const props = { tag: null };
+const creating: Creation = {
+  tag: null,
+  title: "Groceries",
+  id: null,
+  stage: "creating",
+};
+const failed: Creation = { ...creating, id: "n1", stage: "failed" };
 
 export const CreateNoteFormCases = Case.make(CreateNoteForm, {
-  empty: { props, layer: Notes.layerMemory([]) },
-  slowServer: { props, layer: Notes.layerPending },
+  empty: { props: { creation: null } },
   untitled: {
-    props,
+    props: { creation: null },
     messages: [CreateNoteFormMessage.SubmittedForm()],
-    layer: Notes.layerMemory([]),
   },
-  creating: {
-    props,
-    messages: [
-      CreateNoteFormMessage.UpdatedTitle({ title: "Groceries" }),
-      CreateNoteFormMessage.SubmittedForm(),
-    ],
-    layer: Notes.layerPending,
-  },
-  failed: {
-    props,
-    model: {
-      title: "Groceries",
-      submitted: true,
-      failed: true,
-      failedAttempt: { id: "n1", title: "Groceries", tags: [] },
-      creating: false,
-      refusals: 0,
-    },
-    layer: Notes.layerUnavailable(),
-  },
+  creating: { props: { creation: creating } },
+  failed: { props: { creation: failed } },
 });

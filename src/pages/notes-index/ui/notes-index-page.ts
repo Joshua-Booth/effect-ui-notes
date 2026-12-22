@@ -39,6 +39,7 @@ import {
   visuallyHidden,
 } from "#shared/ui";
 
+import { Creation } from "../model/creations.ts";
 import { PendingDeletes, withoutPending } from "../model/pending-deletes.ts";
 import { type Group, type ListItem, listItems } from "../model/sections.ts";
 import { t } from "./copy.ts";
@@ -46,7 +47,7 @@ import { CreateNoteForm } from "./create-note-form.ts";
 import { TagMenu, TagMenuTrigger } from "./tag-menu.ts";
 
 export const NotesIndexMessage = UiSchema.TaggedEnum({
-  CreatedNote: { id: Schema.String },
+  SubmittedNote: { title: Schema.String },
   ClickedRetry: {},
   Ticked: { now: Schema.DateTimeUtc },
   OpenedNote: { note: NoteSchema },
@@ -69,6 +70,7 @@ export const NotesIndexMessage = UiSchema.TaggedEnum({
 });
 
 export const NotesIndexEvents = UiSchema.TaggedEnum({
+  RequestedCreate: { title: Schema.String },
   RequestedPin: { id: Schema.String, pinned: Schema.Boolean },
   RequestedTagColor: {
     tag: Schema.String,
@@ -385,6 +387,7 @@ export const NotesIndexPageNoDeps = Html.component({
     tag: Schema.NullOr(Schema.String),
     deleting: PendingDeletes,
     pins: PendingPins,
+    creation: Schema.NullOr(Creation),
   }),
   model: Schema.Struct({
     now: Schema.NullOr(Schema.DateTimeUtc),
@@ -411,13 +414,8 @@ export const NotesIndexPageNoDeps = Html.component({
     tip: null,
   }),
   update: {
-    CreatedNote: ($, { id }) =>
-      $.run(
-        AppNavigation.Note.push({
-          params: { id },
-          search: $.props.tag === null ? {} : { tag: $.props.tag },
-        }).pipe(Command.asNoop)
-      ),
+    SubmittedNote: ($, { title }) =>
+      $.emit(NotesIndexEvents.RequestedCreate({ title })),
     ClickedRetry: ($) =>
       AsyncResult.isWaiting($.queries.notes)
         ? $.model
@@ -501,10 +499,10 @@ export const NotesIndexPageNoDeps = Html.component({
         }),
         CreateNoteForm(h, {
           key: "create",
-          props: { tag: h.props.tag },
+          props: { creation: h.props.creation },
           onEmit: {
-            Created: ({ note }) =>
-              NotesIndexMessage.CreatedNote({ id: note.id }),
+            Submitted: ({ title }) =>
+              NotesIndexMessage.SubmittedNote({ title }),
           },
         }),
         notesState(

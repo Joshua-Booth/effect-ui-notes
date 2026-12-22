@@ -23,11 +23,18 @@ export const NothingPinned = meta.story(fromCase(AppCases.nothingPinned));
 export const ServerGoesDown = meta.story(fromCase(AppCases.serverGoesDown));
 export const CannotRestore = meta.story(fromCase(AppCases.cannotRestore));
 export const SlowRestore = meta.story(fromCase(AppCases.slowRestore));
+export const PendingCreate = meta.story(fromCase(AppCases.pendingCreate));
 export const Note = meta.story(fromCase(AppCases.note));
 export const NotFound = meta.story(fromCase(AppCases.notFound));
 export const Tagged = meta.story(fromCase(AppCases.tagged));
 export const TaggedMixedCase = meta.story(fromCase(AppCases.taggedMixedCase));
 export const SidebarClosed = meta.story(fromCase(AppCases.sidebarClosed));
+
+// Chromium moves focus off a button that turns disabled at its next rendering step, not at once.
+const afterNextPaint = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  );
 
 const atWidth = async (width: number, check: () => Promise<void>) => {
   await page.viewport(width, defaultViewport.height);
@@ -279,6 +286,30 @@ SlowRestore.test(
     await expect(
       await canvas.findByRole("link", { name: /^Groceries/ }, { timeout: 3000 })
     ).toBeVisible();
+  }
+);
+
+PendingCreate.test(
+  "keeps the button's width and focus while the note is created",
+  async ({ canvas, userEvent }) => {
+    await userEvent.type(
+      await canvas.findByRole("textbox", { name: "New note" }),
+      "Groceries"
+    );
+    const idle = canvas.getByRole("button", { name: "Create note" });
+    const width = idle.getBoundingClientRect().width;
+    idle.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(
+        canvas.getByRole("button", { name: "Create note" })
+      ).toHaveAttribute("aria-busy", "true")
+    );
+    const busy = canvas.getByRole("button", { name: "Create note" });
+    await expect(busy.getBoundingClientRect().width).toBe(width);
+    await afterNextPaint();
+    await expect(busy).toHaveFocus();
   }
 );
 

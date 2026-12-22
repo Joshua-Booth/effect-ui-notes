@@ -24,6 +24,7 @@ describe("NotesIndexPage", () => {
           tag: null,
           deleting: { notes: [], tags: [] },
           pins: [],
+          creation: null,
         });
         s.keepPending("tags")
           .loadFailed("notes", unreachable, { waiting: true })
@@ -42,6 +43,7 @@ describe("NotesIndexPage", () => {
         tag: null,
         deleting: { notes: [], tags: [] },
         pins: [],
+        creation: null,
       });
       s.keepPending("notes")
         .keepPending("tags")
@@ -76,6 +78,7 @@ describe("NotesIndexPage", () => {
           tag: null,
           deleting: { notes: [], tags: [] },
           pins: [],
+          creation: null,
         });
         s.keepPending("notes")
           .keepPending("tags")
@@ -104,6 +107,7 @@ describe("NotesIndexPage", () => {
           tag: "shopping",
           deleting: { notes: [], tags: [] },
           pins: [],
+          creation: null,
         });
         s.keepPending("notes")
           .keepPending("tags")

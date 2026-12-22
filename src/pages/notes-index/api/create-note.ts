@@ -5,7 +5,7 @@ import { Command } from "effect/ui";
 import { confirmLost, Notes, NotesTag } from "#shared/api";
 import { onDefect } from "#shared/lib";
 
-import { CreateNoteFormMessage } from "../model/messages.ts";
+import { CreateNoteResult } from "../model/create-note-result.ts";
 
 export class CreateNote extends Command.Service<CreateNote>()(
   "notes/CreateNote",
@@ -17,7 +17,7 @@ export class CreateNote extends Command.Service<CreateNote>()(
       title: Schema.String,
       tags: Schema.Array(Schema.String),
     },
-    success: CreateNoteFormMessage,
+    success: CreateNoteResult,
     invalidates: () => [NotesTag],
   }
 ) {
@@ -35,12 +35,10 @@ export class CreateNote extends Command.Service<CreateNote>()(
             )
           ),
           Effect.match({
-            onSuccess: (note) =>
-              CreateNoteFormMessage.SucceededCreateNote({ note }),
-            onFailure: () =>
-              CreateNoteFormMessage.FailedCreateNote({ id, title, tags }),
+            onSuccess: (note) => CreateNoteResult.SucceededCreateNote({ note }),
+            onFailure: () => CreateNoteResult.FailedCreateNote({ id }),
           }),
-          onDefect(CreateNoteFormMessage.FailedCreateNote({ id, title, tags }))
+          onDefect(CreateNoteResult.FailedCreateNote({ id }))
         );
 
       return ({ id, title, tags }) =>

@@ -41,6 +41,8 @@ const slowRestore = sampleNotesWith((notes) => ({
   restore: (id) => Effect.delay(notes.restore(id), "1 second"),
 }));
 
+const pendingCreate = sampleNotesWith(() => ({ create: () => Effect.never }));
+
 interface Options {
   readonly sidebarOpen?: boolean;
   readonly notes?: Layer.Layer<Notes>;
@@ -64,6 +66,7 @@ export const AppCases = Case.make(App, {
   serverGoesDown: at("/", { notes: downAfterFirstLoad }),
   cannotRestore: at("/", { notes: cannotRestore }),
   slowRestore: at("/", { notes: slowRestore }),
+  pendingCreate: at("/", { notes: pendingCreate }),
   note: at("/notes/groceries"),
   notFound: at("/settings"),
   tagged: at("/?tag=travel"),

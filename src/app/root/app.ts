@@ -8,10 +8,21 @@ import { PanelLeft } from "lucide";
 import { NotFoundPage } from "#pages/not-found";
 import { NotePage } from "#pages/note";
 import {
+  changeList,
+  closeCreateFailedToast,
+  createFailedToast,
+  CreateNote,
+  CreateNoteResult,
+  creationIn,
+  Creations,
+  failCreation,
+  forgetCreation,
   NotesIndexPage,
+  openCreation,
   type PendingDeletes,
   SetTagColor,
   SetTagColorResult,
+  startCreation,
   tagColorFailedToast,
 } from "#pages/notes-index";
 
@@ -43,7 +54,7 @@ import {
 
 import { normalizeTag } from "#shared/api";
 import { currentDirection, currentLocale } from "#shared/i18n";
-import { AppRoute } from "#shared/routes";
+import { AppNavigation, AppRoute } from "#shared/routes";
 import { color, focus, fontSize, radius, space } from "#shared/tokens.stylex";
 import {
   CloseToast,
@@ -89,6 +100,15 @@ import { ToastHost } from "./toast-host.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
+  RequestedCreate: {
+    tag: Schema.NullOr(Schema.String),
+    title: Schema.String,
+  },
+  FinishedCreate: {
+    tag: Schema.NullOr(Schema.String),
+    title: Schema.String,
+    result: CreateNoteResult,
+  },
   RequestedDelete: { id: Schema.String, title: Schema.String },
   FinishedDelete: { toastId: Schema.String, outcome: SetDeletedOutcome },
   RequestedDeleteTag: { tag: Schema.String, ids: Schema.Array(Schema.String) },
@@ -203,19 +223,35 @@ const tagFilter = (tag: string | undefined) => {
   return normalized === "" ? null : normalized;
 };
 
+const listTag = (route: AppRoute) =>
+  route._tag === "Index" ? tagFilter(route.search.tag) : undefined;
+
+const openNote = (id: string, tag: string | null) =>
+  AppNavigation.Note.push({
+    params: { id },
+    search: tag === null ? {} : { tag },
+  }).pipe(Command.asNoop);
+
 interface Pending {
+  readonly creations: Creations;
   readonly deleting: PendingDeletes;
   readonly pins: PendingPins;
 }
 
-const routeView = (h: H, route: AppRoute, { deleting, pins }: Pending) =>
+const routeView = (
+  h: H,
+  route: AppRoute,
+  { creations, deleting, pins }: Pending
+) =>
   AppRoute.match(route, {
     Index: (index) => {
       const tag = tagFilter(index.search.tag);
       return NotesIndexPage(h, {
         key: tag === null ? "index" : `index:${tag}`,
-        props: { tag, deleting, pins },
+        props: { tag, deleting, pins, creation: creationIn(creations, tag) },
         onEmit: {
+          RequestedCreate: ({ title }) =>
+            AppMessage.RequestedCreate({ tag, title }),
           RequestedPin: requestedPin,
           RequestedDelete: requestedDelete,
           RequestedTagColor: ({ tag, color }) =>
@@ -246,6 +282,7 @@ const AppDef = Html.component({
   }),
   model: Schema.Struct({
     route: AppRoute,
+    creations: Creations,
     deletions: Deletions,
     pins: PendingPins,
     sidebarOpen: Schema.Boolean,
@@ -272,6 +309,7 @@ const moveOn = (
 export const App = AppDef.make({
   init: ($) => ({
     route: $.props.route,
+    creations: [],
     deletions: noDeletions,
     pins: [],
     sidebarOpen: $.props.sidebarOpen,
@@ -280,15 +318,59 @@ export const App = AppDef.make({
   }),
   update: {
     ChangedRoute: ($, { route }) =>
-      $.evolve({ route })
+      $.evolve({
+        route,
+        creations: changeList(
+          $.model.creations,
+          listTag($.model.route),
+          listTag(route)
+        ),
+      })
         .run(
           HtmlCommand.focus(MainRef, () => Component.noop, {
             preventScroll: true,
           })
         )
         .viewTransition(["navigate"]),
-    // The layout runs pins, tag colours and deletes, not the page that asked, so
-    // one keeps going and still shows its toast after the page is left.
+    // The layout runs creates, pins, tag colours and deletes, not the page that
+    // asked, so one keeps going and still shows its toast after the page is left.
+    RequestedCreate: ($, { tag, title }) => {
+      const step = startCreation($.model.creations, tag, title);
+      return step === null
+        ? $.model
+        : $.evolve({ creations: step.creations }).run(
+            closeCreateFailedToast(tag).pipe(Command.asNoop),
+            CreateNote.make({
+              id: step.id,
+              title,
+              tags: tag === null ? [] : [tag],
+            }).pipe(
+              Command.map((result) =>
+                AppMessage.FinishedCreate({ tag, title, result })
+              )
+            )
+          );
+    },
+    FinishedCreate: ($, { tag, title, result }) => {
+      const { creations, route } = $.model;
+      const onList = listTag(route) === tag;
+      return CreateNoteResult.match(result, {
+        SucceededCreateNote: ({ note }) =>
+          onList
+            ? $.evolve({ creations: openCreation(creations, tag) }).run(
+                openNote(note.id, tag)
+              )
+            : $.evolve({ creations: forgetCreation(creations, tag) }),
+        FailedCreateNote: ({ id }) => {
+          const failed = $.evolve({
+            creations: failCreation(creations, tag, id),
+          });
+          return onList
+            ? failed
+            : failed.run(createFailedToast(tag, title).pipe(Command.asNoop));
+        },
+      });
+    },
     RequestedPin: ($, { id, pinned }) => {
       const step = requestPin($.model.pins, id, pinned);
       return $.evolve({ pins: step.pins }).run(
@@ -389,7 +471,10 @@ export const App = AppDef.make({
     HtmlHead.lang(currentLocale()),
     HtmlHead.dir(currentDirection()),
   ],
-  view: (h, { route, deletions, pins, sidebarOpen, sidebarTip, appleKeys }) =>
+  view: (
+    h,
+    { route, creations, deletions, pins, sidebarOpen, sidebarTip, appleKeys }
+  ) =>
     h.div.class(sx(page.root, styles.shell)).children(
       h.a
         .attr("href", "#main")
@@ -408,7 +493,11 @@ export const App = AppDef.make({
         .attr("data-sidebar", sidebarOpen ? undefined : "closed")
         .class(sx(styles.container, styles.main, sidebarShell))
         .children(
-          routeView(h, route, { deleting: pendingDeletes(deletions), pins })
+          routeView(h, route, {
+            creations,
+            deleting: pendingDeletes(deletions),
+            pins,
+          })
         ),
       ToastHost(h, {
         key: "toasts",
@@ -422,6 +511,7 @@ export const App = AppDef.make({
 }).pipe(
   Component.provide([
     Toaster.layer,
+    CreateNote.layer,
     SetDeleted.layer,
     DeleteTag.layer,
     RestoreTag.layer,

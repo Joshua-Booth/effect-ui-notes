@@ -22,6 +22,8 @@ export const en = {
   create: "Create note",
   createFailed:
     "Couldn't create the note. Check your connection, then try again.",
+  createFailedElsewhere:
+    "Couldn't create “{{title}}”. Try again from the list.",
   loading: "Loading notes…",
   failed: "Couldn't load your notes. Check your connection, then try again.",
   refreshFailed:
