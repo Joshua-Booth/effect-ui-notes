@@ -10,7 +10,7 @@ import {
 import { HttpApiBuilder, HttpApiTest } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
-import { NotesApi } from "#shared/api";
+import { NotesApi, summarize } from "#shared/api";
 import { Database, NotesRepo } from "#shared/db";
 
 import { ProblemDetails } from "../index.server.ts";
@@ -72,8 +72,8 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
       assert.strictEqual(saved.version, 2);
       assert.strictEqual(saved.body, "Oat milk");
 
-      const listed = yield* client.notes.list({ query: {} });
-      assert.isTrue(listed.some((note) => note.id === created.id));
+      const { notes: listed } = yield* client.notes.list({ query: {} });
+      assert.deepInclude(listed, summarize(saved));
     })
   );
 
@@ -118,10 +118,10 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         yield* client.notes.delete({ params: { id } });
         assert.deepStrictEqual(yield* create, saved);
         assert.deepStrictEqual(
-          (yield* client.notes.list({ query: {} })).filter(
+          (yield* client.notes.list({ query: {} })).notes.filter(
             (note) => note.id === id
           ),
-          [saved]
+          [summarize(saved)]
         );
       })
   );
@@ -149,7 +149,7 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
       assert.strictEqual((yield* create(["   "]))._tag, "SchemaError");
       assert.strictEqual((yield* create(["x".repeat(33)]))._tag, "SchemaError");
 
-      const all = yield* client.notes.list({ query: {} });
+      const { notes: all } = yield* client.notes.list({ query: {} });
       assert.isFalse(all.some((note) => note.title === "Refused"));
     })
   );
@@ -329,13 +329,15 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         payload: { title: "Filtered out" },
       });
 
-      const listed = yield* client.notes.list({ query: { tag: "filter-me" } });
+      const { notes: listed } = yield* client.notes.list({
+        query: { tag: "filter-me" },
+      });
       assert.deepStrictEqual(
         listed.map((note) => note.id),
         [tagged.id]
       );
 
-      const loose = yield* client.notes.list({
+      const { notes: loose } = yield* client.notes.list({
         query: { tag: "  Filter-ME " },
       });
       assert.deepStrictEqual(
@@ -343,7 +345,7 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         [tagged.id]
       );
 
-      const all = yield* client.notes.list({ query: {} });
+      const { notes: all } = yield* client.notes.list({ query: {} });
       assert.isTrue(all.some((note) => note.id === untagged.id));
     })
   );
@@ -373,7 +375,7 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         payload: { pinned: true },
       });
 
-      const listed = yield* client.notes.list({
+      const { notes: listed } = yield* client.notes.list({
         query: { tag: "list-order" },
       });
       assert.deepStrictEqual(
@@ -520,9 +522,9 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         "NoteNotFound"
       );
 
-      const all = yield* client.notes.list({ query: {} });
+      const { notes: all } = yield* client.notes.list({ query: {} });
       assert.isFalse(all.some((note) => note.id === created.id));
-      const tagged = yield* client.notes.list({
+      const { notes: tagged } = yield* client.notes.list({
         query: { tag: "soft-delete" },
       });
       assert.deepStrictEqual(tagged, []);
@@ -649,6 +651,9 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
       });
       yield* client.notes.delete({ params: { id: created.id } });
       const ghost = { params: { name: "ghost-tag" } };
+      assert.deepStrictEqual((yield* client.tags.notes(ghost)).ids, [
+        created.id,
+      ]);
       assert.deepStrictEqual((yield* client.tags.delete(ghost)).ids, [
         created.id,
       ]);
@@ -658,6 +663,7 @@ layer(Server, { timeout: "30 seconds" })("notes API", (it) => {
         .delete({ params: { name: "never-used" } })
         .pipe(Effect.flip);
       assert.strictEqual(none._tag, "TagNotFound");
+      assert.deepStrictEqual((yield* client.tags.notes(ghost)).ids, []);
     })
   );
 

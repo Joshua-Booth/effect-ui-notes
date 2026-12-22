@@ -1,11 +1,12 @@
+import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { makeNote } from "#shared/testing";
+import { makeSummary } from "#shared/testing";
 
-import { listItems } from "../sections.ts";
+import { listItems, placeKey } from "../sections.ts";
 
 const note = (id: string, pinned: boolean) =>
-  makeNote({ id, title: id, pinned });
+  makeSummary({ id, title: id, pinned });
 
 const shape = (notes: ReadonlyArray<ReturnType<typeof note>>) =>
   listItems(notes).map(({ note, heading, groupStart, groupEnd }) => [
@@ -14,6 +15,26 @@ const shape = (notes: ReadonlyArray<ReturnType<typeof note>>) =>
     groupStart,
     groupEnd,
   ]);
+
+describe("placeKey", () => {
+  const before = makeSummary({ id: "a", title: "Before" });
+
+  it("changes when the note moves", () => {
+    const pinned = { ...before, pinned: true };
+    const edited = {
+      ...before,
+      updatedAt: DateTime.add(before.updatedAt, { milliseconds: 1 }),
+    };
+    const other = { ...before, id: "b" };
+    expect(new Set([before, pinned, edited, other].map(placeKey)).size).toBe(4);
+  });
+
+  it("stays the same when the note doesn't move", () => {
+    expect(placeKey({ ...before, title: "After", version: 9 })).toBe(
+      placeKey(before)
+    );
+  });
+});
 
 describe("listItems", () => {
   it("is one group with no heading when nothing is pinned", () => {

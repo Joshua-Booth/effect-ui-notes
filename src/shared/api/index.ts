@@ -7,10 +7,15 @@ export {
   NoteDraft,
   NoteNotFound,
   NotesApi,
+  type NotesCursor,
+  type NotesPage,
+  notesPageSize,
+  NoteSummary,
   noteTagMaxLength,
   noteTagsMax,
   NoteTitle,
   noteTitleMaxLength,
+  summarize,
   TagSummary,
 } from "./contract.ts";
 export { ApiUnavailable } from "./errors.ts";

@@ -5,7 +5,7 @@ import { Case } from "effect/ui/testing";
 
 import { NotePreview } from "#entities/note";
 
-import { type Note, Notes } from "#shared/api";
+import { type Note, Notes, summarize } from "#shared/api";
 import { AppRoute } from "#shared/routes";
 import { atUrl, sampleNotes, worstCaseNote } from "#shared/testing";
 
@@ -18,7 +18,7 @@ const previewing = (note: Note) =>
     AtomRegistry.AtomRegistry,
     Effect.sync(() => {
       const registry = AtomRegistry.make();
-      registry.set(NotePreview.atom, Option.some(note));
+      registry.set(NotePreview.atom, Option.some(summarize(note)));
       return registry;
     })
   );

@@ -4,8 +4,9 @@ import { Component, Router } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 
-import { ApiUnavailable, RefreshNotes } from "#shared/api";
+import { ApiUnavailable, type NotesCursor, RefreshNotes } from "#shared/api";
 import { AppNavigation } from "#shared/routes";
+import { makeSummary } from "#shared/testing";
 
 import {
   NotesIndexEvents as Events,
@@ -34,6 +35,37 @@ describe("NotesIndexPage", () => {
           .send(Msg.ClickedRetry())
           .expectExact(RefreshNotes.make())
           .resolve(RefreshNotes, Component.noop);
+      })
+  );
+
+  it.effect(
+    "loads more near the end of the list, but never retries alone",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(NotesIndexPageNoDeps, {
+          tag: null,
+          deleting: { notes: [], tags: [] },
+          pins: [],
+          creation: null,
+        });
+        const page = (id: string, next: NotesCursor | null) => ({
+          notes: [makeSummary({ id, title: id })],
+          next,
+        });
+        const { id, pinned, updatedAt } = makeSummary({ id: "a", title: "a" });
+        const nearEnd = Msg.ScrolledNotes({ rowsLeft: 5 });
+        s.keepPending("tags")
+          .loaded("notes", [page("a", { id, pinned, updatedAt })])
+          .send(Msg.ScrolledNotes({ rowsLeft: 80 }))
+          .expectNone()
+          .send(nearEnd)
+          .loadMoreFailed("notes", unreachable)
+          .send(nearEnd)
+          .expectNone()
+          .send(Msg.ClickedMore())
+          .loadedMore("notes", page("b", null))
+          .send(nearEnd)
+          .expectNone();
       })
   );
 
@@ -115,7 +147,7 @@ describe("NotesIndexPage", () => {
           .expectNone()
           .send(Msg.PickedDeleteTag())
           .send(Msg.ConfirmedDeleteTag())
-          .emitted(Events.RequestedDeleteTag({ tag: "shopping", ids: [] }))
+          .emitted(Events.RequestedDeleteTag({ tag: "shopping" }))
           .expectExact(AppNavigation.Index.replace({ search: {} }))
           .resolve(Router.Replace, "navigated");
         assert.isFalse(s.model.deletingTag);

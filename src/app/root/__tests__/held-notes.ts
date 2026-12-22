@@ -67,6 +67,8 @@ const makeHeld = Effect.gen(function* () {
     delete: (id) => gated("delete", [id], () => server.delete(id)),
     restore: (id) => gated("restore", [id], () => server.restore(id)),
     listTags: () => gated("listTags", [], () => server.listTags()),
+    taggedNotes: (name) =>
+      gated("taggedNotes", [name], () => server.taggedNotes(name)),
     deleteTag: (name) =>
       gated("deleteTag", [name], () => server.deleteTag(name)),
     restoreTag: (name, ids) =>

@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Subscription } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
-import { ListNotes } from "#shared/api";
+import { ListTags, type TagSummary } from "#shared/api";
 import { color, focus, fontSize, radius, space } from "#shared/tokens.stylex";
 import { button, sx } from "#shared/ui";
 
@@ -64,11 +64,13 @@ const prompt = (h: H, { tag, count, ids }: Prompt) =>
     );
 
 const countOf = (
-  result: AsyncResult.AsyncResult<ReadonlyArray<unknown>, unknown>
+  result: AsyncResult.AsyncResult<ReadonlyArray<TagSummary>, unknown>,
+  tag: string
 ) =>
-  Option.getOrNull(
-    Option.map(AsyncResult.value(result), (notes) => notes.length)
-  );
+  Option.match(AsyncResult.value(result), {
+    onNone: () => null,
+    onSome: (tags) => tags.find(({ name }) => name === tag)?.count ?? null,
+  });
 
 export const DeleteTagPromptNoDeps = Html.component({
   name: "DeleteTagPrompt",
@@ -77,7 +79,7 @@ export const DeleteTagPromptNoDeps = Html.component({
   message: Msg,
   events: Events,
   queries: {
-    notes: { query: ListNotes, args: ({ props }) => ({ tag: props.tag }) },
+    tags: { query: ListTags, args: () => ({}) },
   },
 }).make({
   init: () => null,
@@ -93,13 +95,13 @@ export const DeleteTagPromptNoDeps = Html.component({
   view: (h) =>
     prompt(h, {
       tag: h.props.tag,
-      count: countOf(h.queries.notes),
+      count: countOf(h.queries.tags, h.props.tag),
       ids: { title: h.id("question"), hint: h.id("count") },
     }),
 });
 
 export const DeleteTagPrompt = DeleteTagPromptNoDeps.pipe(
-  Component.provide(ListNotes.layer)
+  Component.provide(ListTags.layer)
 );
 
 const styles = stylex.create({

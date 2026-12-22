@@ -23,6 +23,7 @@ import {
   ListTags,
   type Note,
   type NoteNotFound,
+  type NoteSummary,
   RefreshNotes,
 } from "#shared/api";
 import { AppNavigation, AppRoute } from "#shared/routes";
@@ -63,6 +64,7 @@ export const NotePageEvents = UiSchema.TaggedEnum({
   RequestedPin: { id: Schema.String, pinned: Schema.Boolean },
 });
 type H = Html.H<typeof NotePageMessage.Type>;
+type NoteHead = Pick<Note, "id" | "title" | "pinned">;
 
 const backLink = (h: H) =>
   link(h, AppRoute.Index.href()).children(t("allNotes"));
@@ -83,7 +85,7 @@ interface Context {
   readonly deleteTip: boolean;
 }
 
-const actions = (h: H, note: Note, { deleteTip, pins }: Context) =>
+const actions = (h: H, note: NoteHead, { deleteTip, pins }: Context) =>
   h.div.class(sx(styles.actions)).children(
     PinButton(h, {
       key: "pin",
@@ -110,7 +112,7 @@ const actions = (h: H, note: Note, { deleteTip, pins }: Context) =>
     })
   );
 
-const toolbar = (h: H, note: Note, context: Context) =>
+const toolbar = (h: H, note: NoteHead, context: Context) =>
   h.div.class(sx(styles.toolbar)).children(
     Breadcrumbs(h, {
       label: t("breadcrumb"),
@@ -120,7 +122,7 @@ const toolbar = (h: H, note: Note, context: Context) =>
     tipGroup(h, actions(h, note, context))
   );
 
-const heading = (h: H, note: Note) =>
+const heading = (h: H, note: NoteHead) =>
   h.h1
     .class(sx(visuallyHidden.root))
     .children(t("heading", { title: note.title }));
@@ -134,7 +136,7 @@ const noteView = (h: H, note: Note, context: Context) => [
   }),
 ];
 
-const previewView = (h: H, note: Note, context: Context) => [
+const previewView = (h: H, note: NoteSummary, context: Context) => [
   toolbar(h, note, context),
   heading(h, note),
   h.div
@@ -144,7 +146,11 @@ const previewView = (h: H, note: Note, context: Context) => [
     .children(
       NoteEditor(h, {
         key: `preview:${note.id}`,
-        props: { note, deleting: false, colors: context.colors },
+        props: {
+          note: { ...note, body: note.excerpt },
+          deleting: false,
+          colors: context.colors,
+        },
       })
     ),
 ];

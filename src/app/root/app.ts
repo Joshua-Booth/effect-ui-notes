@@ -111,7 +111,7 @@ const AppMessage = UiSchema.TaggedEnum({
   },
   RequestedDelete: { id: Schema.String, title: Schema.String },
   FinishedDelete: { toastId: Schema.String, outcome: SetDeletedOutcome },
-  RequestedDeleteTag: { tag: Schema.String, ids: Schema.Array(Schema.String) },
+  RequestedDeleteTag: { tag: Schema.String },
   FinishedDeleteTag: {
     tag: Schema.String,
     toastId: Schema.String,
@@ -262,8 +262,8 @@ const routeView = (
           RequestedDelete: requestedDelete,
           RequestedTagColor: ({ tag, color }) =>
             AppMessage.RequestedTagColor({ tag, color }),
-          RequestedDeleteTag: ({ tag, ids }) =>
-            AppMessage.RequestedDeleteTag({ tag, ids }),
+          RequestedDeleteTag: ({ tag }) =>
+            AppMessage.RequestedDeleteTag({ tag }),
         },
       });
     },
@@ -420,12 +420,12 @@ export const App = AppDef.make({
           settleDelete(deletions, toastId, outcome !== "failed")
         )
       ),
-    RequestedDeleteTag: ($, { tag, ids }) => {
-      const item = DeletedItem.Tag({ tag, ids });
+    RequestedDeleteTag: ($, { tag }) => {
+      const item = DeletedItem.Tag({ tag, ids: [] });
       if (isDeleting($.model.deletions, item)) return $.model;
       const { deletions, toastId } = startDelete($.model.deletions, item);
       return $.evolve({ deletions }).run(
-        deleteTag(tag, ids).pipe(
+        deleteTag(tag).pipe(
           Command.map((result) =>
             AppMessage.FinishedDeleteTag({ tag, toastId, result })
           )

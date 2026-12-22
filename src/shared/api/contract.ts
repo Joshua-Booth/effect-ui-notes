@@ -58,16 +58,65 @@ const NoteDraftTags = Schema.Array(NoteDraftTag).check(
   )
 );
 
-export const Note = Schema.Struct({
+const summaryFields = {
   id: Schema.String,
   title: NoteTitle,
-  body: Schema.String,
   tags: NoteTags,
   pinned: Schema.Boolean,
   version: Schema.Int,
   updatedAt: Schema.DateTimeUtcFromString,
+};
+
+export const Note = Schema.Struct({
+  ...summaryFields,
+  body: Schema.String,
 });
 export type Note = typeof Note.Type;
+
+// A note as the list shows it, with only the start of its text.
+export const NoteSummary = Schema.Struct({
+  ...summaryFields,
+  excerpt: Schema.String,
+});
+export type NoteSummary = typeof NoteSummary.Type;
+
+// Where a page of the list ends, in the list's own order, so notes added or
+// deleted meanwhile never make the next page skip or repeat one.
+export const NotesCursor = Schema.Struct({
+  pinned: Schema.Boolean,
+  updatedAt: Schema.DateTimeUtcFromString,
+  id: Schema.String,
+});
+export type NotesCursor = typeof NotesCursor.Type;
+
+export const NotesPage = Schema.Struct({
+  notes: Schema.Array(NoteSummary),
+  next: Schema.NullOr(NotesCursor),
+});
+export type NotesPage = typeof NotesPage.Type;
+
+const excerptOf = (body: string) => /^\s*(.{0,200})/su.exec(body)?.[1] ?? "";
+
+export const summarize = ({ body, ...note }: Note): NoteSummary => ({
+  ...note,
+  excerpt: excerptOf(body),
+});
+
+export const notesPageSize = 100;
+
+// Needs one note more than fits, when there is one, to know that another page
+// follows.
+export const notesPage = (found: ReadonlyArray<Note>): NotesPage => {
+  const notes = found.slice(0, notesPageSize).map(summarize);
+  const last = notes.at(-1);
+  return {
+    notes,
+    next:
+      last === undefined || found.length <= notesPageSize
+        ? null
+        : { pinned: last.pinned, updatedAt: last.updatedAt, id: last.id },
+  };
+};
 
 export const NewNote = Schema.Struct({
   id: Schema.optional(Schema.String.check(Schema.isUUID())),
@@ -105,8 +154,10 @@ export const StoredTagColor = Schema.Struct({
 });
 export type StoredTagColor = typeof StoredTagColor.Type;
 
-export const DeletedTag = Schema.Struct({ ids: Schema.Array(Schema.String) });
-export type DeletedTag = typeof DeletedTag.Type;
+// Every note with a tag, deleted ones included, as they lose it and get it
+// back with the others.
+export const TaggedNotes = Schema.Struct({ ids: Schema.Array(Schema.String) });
+export type TaggedNotes = typeof TaggedNotes.Type;
 
 export class NoteNotFound extends Schema.TaggedError<NoteNotFound>()(
   "NoteNotFound",
@@ -129,8 +180,11 @@ export class TagNotFound extends Schema.TaggedError<TagNotFound>()(
 class NotesGroup extends HttpApiGroup.make("notes")
   .add(
     HttpApiEndpoint.get("list", "/", {
-      query: { tag: Schema.optional(Schema.String) },
-      success: Schema.Array(Note),
+      query: {
+        tag: Schema.optional(Schema.String),
+        after: Schema.optional(Schema.fromJsonString(NotesCursor)),
+      },
+      success: NotesPage,
     }),
     HttpApiEndpoint.get("get", "/:id", {
       params: { id: Schema.String },
@@ -171,9 +225,13 @@ class TagsGroup extends HttpApiGroup.make("tags")
     HttpApiEndpoint.get("list", "/", {
       success: Schema.Array(TagSummary),
     }),
+    HttpApiEndpoint.get("notes", "/:name/notes", {
+      params: { name: Schema.String },
+      success: TaggedNotes,
+    }),
     HttpApiEndpoint.delete("delete", "/:name", {
       params: { name: Schema.String },
-      success: DeletedTag,
+      success: TaggedNotes,
       error: TagNotFound,
     }),
     HttpApiEndpoint.post("restore", "/:name/restore", {

@@ -51,7 +51,7 @@ layer(appAt("/notes/groceries?tag=shopping"), { buildPerTest: true })(
         yield* play.expect(toast).toExist();
         yield* play.expect(groceriesLink).toBeAbsent();
         assert.notInclude(
-          (yield* notes.list({})).map((note) => note.id),
+          (yield* notes.list()).notes.map((note) => note.id),
           "groceries"
         );
 
@@ -97,7 +97,7 @@ layer(appAt("/?tag=shopping"), { buildPerTest: true })(
         const notes = yield* Notes;
         const router = yield* Router.Router;
         const play = yield* HtmlPlay.make(App, appProps);
-        const tagged = (yield* notes.list({ tag: "shopping" })).map(
+        const tagged = (yield* notes.list({ tag: "shopping" })).notes.map(
           (note) => note.id
         );
 
@@ -111,12 +111,15 @@ layer(appAt("/?tag=shopping"), { buildPerTest: true })(
           name: "Deleted the tag “shopping”.",
         });
         yield* play.expect(deleted).toExist();
-        assert.deepStrictEqual(yield* notes.list({ tag: "shopping" }), []);
+        assert.deepStrictEqual(
+          (yield* notes.list({ tag: "shopping" })).notes,
+          []
+        );
 
         yield* play.click(undo);
         yield* play.expect(deleted).toHaveAttribute("data-ending-style");
         assert.deepStrictEqual(
-          (yield* notes.list({ tag: "shopping" })).map((note) => note.id),
+          (yield* notes.list({ tag: "shopping" })).notes.map((note) => note.id),
           tagged
         );
         yield* play
@@ -140,7 +143,7 @@ layer(appAt("/"), { buildPerTest: true })("App row menu", (it) => {
       yield* play.expect(groceriesLink).toBeAbsent();
       yield* play.expect(toast).toExist();
       assert.notInclude(
-        (yield* notes.list({})).map((note) => note.id),
+        (yield* notes.list()).notes.map((note) => note.id),
         "groceries"
       );
 

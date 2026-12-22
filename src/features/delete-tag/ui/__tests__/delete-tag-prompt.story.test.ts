@@ -3,23 +3,19 @@ import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 
-import { makeNote } from "#shared/testing";
-
 import {
   DeleteTagPromptEvents as Events,
   DeleteTagPromptMessage as Msg,
 } from "../../model/messages.ts";
 import { DeleteTagPromptNoDeps } from "../delete-tag-prompt.ts";
 
-const tagged = [
-  makeNote({ id: "groceries", title: "Groceries", tags: ["shopping"] }),
-];
+const tags = [{ name: "shopping", count: 1, color: null }];
 
 const mounted = 'mounted:"shopping"';
 
 const open = Effect.gen(function* () {
   const s = yield* Story.make(DeleteTagPromptNoDeps, { tag: "shopping" });
-  s.loaded("notes", tagged)
+  s.loaded("tags", tags)
     .subscription(mounted, Msg.Mounted())
     .expectExact(HtmlCommand.Focus)
     .resolve(HtmlCommand.Focus, { found: true });
@@ -32,7 +28,7 @@ describe("DeleteTagPrompt", () => {
       const s = yield* Story.make(DeleteTagPromptNoDeps, { tag: "shopping" });
       assert.isNull(s.model);
       assert.deepStrictEqual(s.subscriptions, [mounted]);
-      s.keepPending("notes")
+      s.keepPending("tags")
         .subscription(mounted, Msg.Mounted())
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, { found: true })

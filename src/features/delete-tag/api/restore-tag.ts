@@ -23,9 +23,9 @@ export class RestoreTag extends Command.Service<RestoreTag>()(
         notes.restoreTag(tag, ids).pipe(
           confirmLost(
             Effect.map(
-              notes.list({ tag }),
+              notes.taggedNotes(tag),
               Option.liftPredicate((tagged) =>
-                tagged.some((note) => ids.includes(note.id))
+                tagged.ids.some((id) => ids.includes(id))
               )
             )
           ),

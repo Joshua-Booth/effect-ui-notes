@@ -11,6 +11,7 @@ export const TagsHandlers = HttpApiBuilder.group(
     const repo = yield* NotesRepo;
     return handlers.handleAll({
       list: () => repo.listTags,
+      notes: ({ params }) => repo.taggedNotes(params.name),
       delete: ({ params }) => repo.deleteTag(params.name),
       restore: ({ params, payload }) =>
         repo.restoreTag(params.name, payload.ids),

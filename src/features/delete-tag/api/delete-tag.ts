@@ -9,10 +9,25 @@ import { DeleteTagResult } from "../model/messages.ts";
 
 const refetchBudget = "5 seconds";
 
+// Reads which notes have the tag first, as the delete's answer names them for
+// Undo and may be lost.
+const remove = (notes: Notes["Service"], tag: string) =>
+  Effect.flatMap(notes.taggedNotes(tag), (tagged) =>
+    notes
+      .deleteTag(tag)
+      .pipe(
+        confirmLost(
+          Effect.map(notes.listTags(), (tags) =>
+            tags.some((summary) => summary.name === tag)
+              ? Option.none()
+              : Option.some(tagged)
+          )
+        )
+      )
+  );
+
 export class DeleteTag extends Command.Service<DeleteTag>()("notes/DeleteTag", {
-  // The notes the page knows have the tag. The server names the ones it took
-  // the tag off, but these keep Undo working when that answer is lost.
-  args: { tag: Schema.String, ids: Schema.Array(Schema.String) },
+  args: { tag: Schema.String },
   success: DeleteTagResult,
   optimistic: ({ tag }) => [
     ListNotes.patchAll(withoutTagOnNotes(tag)),
@@ -23,15 +38,8 @@ export class DeleteTag extends Command.Service<DeleteTag>()("notes/DeleteTag", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const notes = yield* Notes;
-      return ({ tag, ids }) =>
-        notes.deleteTag(tag).pipe(
-          confirmLost(
-            Effect.map(notes.listTags(), (tags) =>
-              tags.some((summary) => summary.name === tag)
-                ? Option.none()
-                : Option.some({ ids })
-            )
-          ),
+      return ({ tag }) =>
+        remove(notes, tag).pipe(
           Effect.match({
             onSuccess: ({ ids }) => DeleteTagResult.SucceededDeleteTag({ ids }),
             onFailure: (error) =>
@@ -47,5 +55,5 @@ export class DeleteTag extends Command.Service<DeleteTag>()("notes/DeleteTag", {
   );
 }
 
-export const deleteTag = (tag: string, ids: ReadonlyArray<string>) =>
-  DeleteTag.make({ tag, ids }).pipe(Command.afterRefetch(refetchBudget));
+export const deleteTag = (tag: string) =>
+  DeleteTag.make({ tag }).pipe(Command.afterRefetch(refetchBudget));

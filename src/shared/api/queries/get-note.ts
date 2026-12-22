@@ -10,7 +10,8 @@ export class GetNote extends Query.Service<GetNote>()("notes/GetNote", {
   args: { id: Schema.String },
   success: Note,
   error: Schema.Union([NoteNotFound, ApiUnavailable]),
-  staleTime: "30 seconds",
+  // Always loaded again on opening, as the list may know of a newer version.
+  staleTime: 0,
   tags: [NotesTag],
 }) {
   static readonly layer = this.toLayer(

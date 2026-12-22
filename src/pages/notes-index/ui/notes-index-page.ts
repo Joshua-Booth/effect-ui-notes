@@ -1,8 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { DateTime, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, Subscription, UiSchema } from "effect/ui";
+import {
+  Command,
+  Component,
+  Head,
+  type Query,
+  Subscription,
+  UiSchema,
+} from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { VirtualList } from "effect/ui/kit";
 import { Pin, PinOff, Trash2 } from "lucide";
 
 import { TagNav } from "#widgets/tag-nav";
@@ -16,9 +24,8 @@ import { colorOf, type TagColors, tagColors, TagLabel } from "#entities/tag";
 import {
   ListNotes,
   ListTags,
-  type Note,
   normalizeTag,
-  Note as NoteSchema,
+  NoteSummary,
   RefreshNotes,
 } from "#shared/api";
 import { AppNavigation } from "#shared/routes";
@@ -41,7 +48,12 @@ import {
 
 import { Creation } from "../model/creations.ts";
 import { PendingDeletes, withoutPending } from "../model/pending-deletes.ts";
-import { type Group, type ListItem, listItems } from "../model/sections.ts";
+import {
+  type Group,
+  type ListItem,
+  listItems,
+  placeKey,
+} from "../model/sections.ts";
 import { t } from "./copy.ts";
 import { CreateNoteForm } from "./create-note-form.ts";
 import { TagMenu, TagMenuTrigger } from "./tag-menu.ts";
@@ -49,8 +61,10 @@ import { TagMenu, TagMenuTrigger } from "./tag-menu.ts";
 export const NotesIndexMessage = UiSchema.TaggedEnum({
   SubmittedNote: { title: Schema.String },
   ClickedRetry: {},
+  ClickedMore: {},
+  ScrolledNotes: { rowsLeft: Schema.Number },
   Ticked: { now: Schema.DateTimeUtc },
-  OpenedNote: { note: NoteSchema },
+  OpenedNote: { note: NoteSummary },
   RequestedMenu: { id: Schema.String },
   ClosedMenu: { id: Schema.String },
   RequestedTip: { key: Schema.String },
@@ -77,10 +91,7 @@ export const NotesIndexEvents = UiSchema.TaggedEnum({
     color: Schema.NullOr(Schema.String),
   },
   RequestedDelete: { id: Schema.String, title: Schema.String },
-  RequestedDeleteTag: {
-    tag: Schema.String,
-    ids: Schema.Array(Schema.String),
-  },
+  RequestedDeleteTag: { tag: Schema.String },
 });
 type H = Html.H<typeof NotesIndexMessage.Type>;
 
@@ -90,6 +101,11 @@ interface Listing {
   readonly now: DateTime.Utc | null;
   readonly openMenu: string | null;
   readonly tip: string | null;
+}
+
+interface LoadedNotes {
+  readonly notes: ReadonlyArray<NoteSummary>;
+  readonly more: Query.More<unknown>;
 }
 
 const tipFor = (key: string, text: string, shown: string | null) => ({
@@ -136,7 +152,7 @@ const groupHeading = (h: H, group: Group) =>
     )
     .children(group === "pinned" ? t("pinned") : t("others"));
 
-const menuItems = (note: Note) => [
+const menuItems = (note: NoteSummary) => [
   note.pinned
     ? { value: "pin", label: t("unpin"), icon: PinOff }
     : { value: "pin", label: t("pin"), icon: Pin },
@@ -150,7 +166,7 @@ const menuItems = (note: Note) => [
 
 const noteMenu = (
   h: H,
-  note: Note,
+  note: NoteSummary,
   { openMenu, tip }: Listing,
   focusAfter: string | null
 ) =>
@@ -185,59 +201,105 @@ const noteItem = (
   { note, heading, groupStart, groupEnd }: ListItem,
   listing: Listing,
   focusAfter: string | null
-) =>
-  h.li.key(note.id).children(
-    heading !== null && groupHeading(h, heading),
-    h.div
-      .key("card")
-      .attr("data-reorders", "")
-      .class(
-        sx(
-          styles.card,
-          heading === "others" && styles.laterGroup,
-          groupStart && styles.groupStart,
-          groupEnd && styles.groupEnd
-        )
+) => [
+  heading !== null && groupHeading(h, heading),
+  h.div
+    .key("card")
+    .attr("data-reorders", "")
+    .class(
+      sx(
+        styles.card,
+        groupStart && styles.groupStart,
+        groupEnd && styles.groupEnd
       )
-      .children(
-        NoteCard(h, note, {
-          listTag: listing.tag,
-          now: listing.now,
-          tags: tagChips(h, note.tags, listing.colors),
-          linkRef: RowLink.at(note.id),
-          onOpen: NotesIndexMessage.OpenedNote({ note }),
-          highlighted: listing.openMenu === note.id,
-          action: noteMenu(h, note, listing, focusAfter),
-        })
-      )
-  );
+    )
+    .children(
+      NoteCard(h, note, {
+        listTag: listing.tag,
+        now: listing.now,
+        tags: tagChips(h, note.tags, listing.colors),
+        linkRef: RowLink.at(note.id),
+        onOpen: NotesIndexMessage.OpenedNote({ note }),
+        highlighted: listing.openMenu === note.id,
+        action: noteMenu(h, note, listing, focusAfter),
+      })
+    ),
+];
 
 const listLabel = (tag: string | null) =>
   tag === null ? t("allNotes") : t("headingTagged", { tag });
 
-const noteList = (h: H, listing: Listing, notes: ReadonlyArray<Note>) =>
-  notes.length === 0
-    ? emptyState(h, listing.tag)
-    : h.ul
-        .key("list")
-        .attr("aria-label", listLabel(listing.tag))
-        .class(sx(styles.list))
+const rowHeight = 69;
+const rowsLeftToLoadMore = 30;
+
+const noteList = (h: H, listing: Listing, { notes, more }: LoadedNotes) => {
+  const items = listItems(notes);
+  return VirtualList(h, {
+    key: "list",
+    props: {
+      keys: items.map(({ note }) => placeKey(note)),
+      itemSize: rowHeight,
+      initialCount: 30,
+      overscan: 10,
+      setSize: more._tag === "End" ? items.length : -1,
+    },
+    onEmit: {
+      Scrolled: ({ last }) =>
+        NotesIndexMessage.ScrolledNotes({ rowsLeft: items.length - 1 - last }),
+    },
+    view: (list) =>
+      list
+        .list(
+          h.ul.attr("aria-label", listLabel(listing.tag)).class(sx(styles.list))
+        )
         .children(
-          listItems(notes).map((item, index, items) =>
-            noteItem(h, item, listing, neighbour(items, index))
-          )
-        );
+          list.items.map((index) => {
+            const item = items[index]!;
+            const element = h.li
+              .key(item.note.id)
+              .class(sx(item.heading === "others" && styles.laterGroup));
+            return list
+              .item({ element, index })
+              .children(noteItem(h, item, listing, neighbour(items, index)));
+          })
+        ),
+  });
+};
+
+const moreNotes = (h: H, { more }: LoadedNotes) => {
+  const failed = more._tag === "Failed";
+  return h.div
+    .key("more")
+    .class(sx(styles.more))
+    .children(
+      failed &&
+        h.p
+          .attr("role", "alert")
+          .class(sx(styles.failureText))
+          .children(t("moreFailed")),
+      pendingButton(h, "secondary", {
+        label: failed ? t("tryAgain") : t("showMore"),
+        pending: more._tag === "Loading",
+      }).on("click", NotesIndexMessage.ClickedMore())
+    );
+};
 
 const notesView = (
   h: H,
   listing: Listing,
-  notes: ReadonlyArray<Note>,
+  loaded: LoadedNotes,
   problem: false | ReturnType<typeof refreshFailure>
 ) =>
   h.div
     .key("notes")
     .class(sx(styles.notes))
-    .children(problem, noteList(h, listing, notes));
+    .children(
+      problem,
+      loaded.notes.length === 0
+        ? emptyState(h, listing.tag)
+        : noteList(h, listing, loaded),
+      loaded.more._tag !== "End" && moreNotes(h, loaded)
+    );
 
 const emptyState = (h: H, tag: string | null) =>
   h.p
@@ -300,22 +362,22 @@ const loadFailure = (h: H, waiting: boolean) =>
 const notesState = (
   h: H,
   listing: Listing,
-  result: AsyncResult.AsyncResult<ReadonlyArray<Note>, unknown>
+  result: AsyncResult.AsyncResult<LoadedNotes, unknown>
 ) =>
   AsyncResult.match(result, {
     onInitial: () => listSkeleton(h),
     onFailure: ({ previousSuccess }) =>
       Option.match(previousSuccess, {
         onNone: () => loadFailure(h, AsyncResult.isWaiting(result)),
-        onSome: ({ value: notes }) =>
+        onSome: ({ value: loaded }) =>
           notesView(
             h,
             listing,
-            notes,
+            loaded,
             refreshFailure(h, AsyncResult.isWaiting(result))
           ),
       }),
-    onSuccess: ({ value: notes }) => notesView(h, listing, notes, false),
+    onSuccess: ({ value: loaded }) => notesView(h, listing, loaded, false),
   });
 
 interface HeaderState {
@@ -369,17 +431,16 @@ const pageHeader = (h: H, state: HeaderState) => {
     );
 };
 
-const isEmpty = (
-  result: AsyncResult.AsyncResult<ReadonlyArray<unknown>, unknown>
-) => Option.exists(AsyncResult.value(result), (notes) => notes.length === 0);
-
-const loadedIds = (
-  result: AsyncResult.AsyncResult<ReadonlyArray<Note>, unknown>
+const hasMore = (
+  result: AsyncResult.AsyncResult<Pick<LoadedNotes, "more">, unknown>
 ) =>
-  Option.match(AsyncResult.value(result), {
-    onNone: () => [],
-    onSome: (notes) => notes.map((note) => note.id),
-  });
+  Option.exists(
+    AsyncResult.value(result),
+    ({ more }) => more._tag === "Available"
+  );
+
+const isEmpty = (result: AsyncResult.AsyncResult<LoadedNotes, unknown>) =>
+  Option.exists(AsyncResult.value(result), ({ notes }) => notes.length === 0);
 
 export const NotesIndexPageNoDeps = Html.component({
   name: "NotesIndexPage",
@@ -420,6 +481,11 @@ export const NotesIndexPageNoDeps = Html.component({
       AsyncResult.isWaiting($.queries.notes)
         ? $.model
         : $.run(RefreshNotes.make()),
+    ClickedMore: ($) => $.loadMore("notes"),
+    ScrolledNotes: ($, { rowsLeft }) =>
+      rowsLeft < rowsLeftToLoadMore && hasMore($.queries.notes)
+        ? $.loadMore("notes")
+        : $.model,
     Ticked: ($, { now }) => $.evolve({ now }),
     OpenedNote: ($, { note }) => $.run(NotePreview.set(Option.some(note))),
     RequestedMenu: ($, { id }) => $.evolve({ openMenu: id, tip: null }),
@@ -457,12 +523,7 @@ export const NotesIndexPageNoDeps = Html.component({
     ConfirmedDeleteTag: ($) =>
       $.model.deletingTag && $.props.tag !== null
         ? $.evolve({ deletingTag: false })
-            .emit(
-              NotesIndexEvents.RequestedDeleteTag({
-                tag: $.props.tag,
-                ids: loadedIds($.queries.notes),
-              })
-            )
+            .emit(NotesIndexEvents.RequestedDeleteTag({ tag: $.props.tag }))
             .run(
               AppNavigation.Index.replace({ search: {} }).pipe(Command.asNoop)
             )
@@ -477,9 +538,13 @@ export const NotesIndexPageNoDeps = Html.component({
     ),
   ],
   view: (h, { now, openMenu, tagMenuOpen, deletingTag, tip }) => {
-    const notes = AsyncResult.map(h.queries.notes, (loaded) =>
-      withPendingPins(withoutPending(loaded, h.props.deleting), h.props.pins)
-    );
+    const loaded = AsyncResult.map(h.queries.notes, ({ items, more }) => ({
+      notes: withPendingPins(
+        withoutPending(items, h.props.deleting),
+        h.props.pins
+      ),
+      more,
+    }));
     return SidebarLayout(h, {
       sidebar: TagNav(h, {
         key: "tags",
@@ -491,7 +556,7 @@ export const NotesIndexPageNoDeps = Html.component({
       main: [
         pageHeader(h, {
           tag: h.props.tag,
-          empty: isEmpty(notes),
+          empty: isEmpty(loaded),
           colors: tagColors(h.queries.tags),
           menuOpen: tagMenuOpen,
           deleting: deletingTag,
@@ -514,7 +579,7 @@ export const NotesIndexPageNoDeps = Html.component({
             openMenu,
             tip,
           },
-          notes
+          loaded
         ),
       ],
     });
@@ -583,7 +648,7 @@ const styles = stylex.create({
     lineHeight: lineHeight.sm,
   },
   laterGroup: {
-    marginTop: space.lg,
+    paddingTop: space.lg,
   },
   list: {
     containerName: "notes",
@@ -622,6 +687,12 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: color.borderDanger,
     borderRadius: radius.md,
+  },
+  more: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: space.sm,
   },
   muted: {
     margin: 0,

@@ -29,6 +29,8 @@ export const en = {
   refreshFailed:
     "Couldn't refresh your notes, so this list may be out of date.",
   tryAgain: "Try again",
+  showMore: "Show more",
+  moreFailed: "Couldn't load more notes.",
   empty: "No notes yet. Give your first one a title above.",
   emptyTagged: "No notes are tagged “{{tag}}”.",
   allNotes: "All notes",

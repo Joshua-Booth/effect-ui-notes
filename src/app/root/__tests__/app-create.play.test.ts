@@ -50,7 +50,9 @@ const go = Effect.fn(function* (url: string) {
 const notesNamed = (title: string) =>
   Effect.gen(function* () {
     const held = yield* Held;
-    return (yield* held.server.list({})).filter((note) => note.title === title);
+    return (yield* held.server.list()).notes.filter(
+      (note) => note.title === title
+    );
   });
 
 layer(appAt("/"), { buildPerTest: true })("App creating a note", (it) => {

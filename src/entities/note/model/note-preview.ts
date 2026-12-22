@@ -2,9 +2,9 @@ import { Option, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { UiAtom } from "effect/ui";
 
-import { Note } from "#shared/api";
+import { NoteSummary } from "#shared/api";
 
 export const NotePreview = UiAtom.share(
-  Atom.make<Option.Option<Note>>(Option.none()).pipe(Atom.keepAlive),
-  { name: "NotePreview", schema: Schema.Option(Note) }
+  Atom.make<Option.Option<NoteSummary>>(Option.none()).pipe(Atom.keepAlive),
+  { name: "NotePreview", schema: Schema.Option(NoteSummary) }
 );

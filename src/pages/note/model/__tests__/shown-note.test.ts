@@ -2,7 +2,12 @@ import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vitest";
 
-import { ApiUnavailable, type Note, NoteNotFound } from "#shared/api";
+import {
+  ApiUnavailable,
+  type Note,
+  NoteNotFound,
+  summarize,
+} from "#shared/api";
 import { makeNote } from "#shared/testing";
 
 import { shownNote } from "../shown-note.ts";
@@ -14,7 +19,11 @@ const other = makeNote({ id: "reading", title: "Reading list" });
 type Result = Parameters<typeof shownNote>[0]["result"];
 
 const show = (result: Result, listCopy = Option.none<Note>()) =>
-  shownNote({ result, id: "groceries", listCopy });
+  shownNote({
+    result,
+    id: "groceries",
+    listCopy: listCopy.pipe(Option.map(summarize)),
+  });
 
 describe("shownNote", () => {
   it("edits the loaded note", () => {
@@ -24,14 +33,27 @@ describe("shownNote", () => {
     });
   });
 
-  it("starts the editor from the list's copy when it's newer than the cache", () => {
-    expect(show(AsyncResult.success(older), Option.some(saved))).toEqual({
-      _tag: "Editor",
-      note: saved,
+  it("waits for the whole note when the list knows of a newer version", () => {
+    const reloading = AsyncResult.success(older, { waiting: true });
+    expect(show(reloading, Option.some(saved))).toEqual({
+      _tag: "Preview",
+      note: summarize(saved),
     });
     expect(show(AsyncResult.success(saved), Option.some(older))).toEqual({
       _tag: "Editor",
       note: saved,
+    });
+  });
+
+  it("offers a retry, not old text, when the newer version can't load", () => {
+    const offline = new ApiUnavailable({ reason: "offline" });
+    const failed = AsyncResult.fail(offline, {
+      previousSuccess: Option.some(AsyncResult.success(older)),
+    });
+    expect(show(failed, Option.some(saved))).toEqual({
+      _tag: "Failed",
+      error: Option.some(offline),
+      waiting: false,
     });
   });
 
@@ -46,7 +68,7 @@ describe("shownNote", () => {
   it("previews the list's copy before anything loads, and only for this note", () => {
     expect(show(AsyncResult.initial(true), Option.some(saved))).toEqual({
       _tag: "Preview",
-      note: saved,
+      note: summarize(saved),
     });
     expect(show(AsyncResult.initial(true), Option.some(other))).toEqual({
       _tag: "Loading",

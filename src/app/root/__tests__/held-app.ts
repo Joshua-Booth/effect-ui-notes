@@ -4,18 +4,19 @@ import { Router } from "effect/ui";
 import { HtmlLocator, type HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
+import type { Note } from "#shared/api";
 import { AppRoute } from "#shared/routes";
 import { sampleNotes } from "#shared/testing";
 
 import { Held, type HeldCall, heldNotes } from "./held-notes.ts";
 import { memoryStorage } from "./memory-storage.ts";
 
-export const appAt = (url: string) =>
+export const appAt = (url: string, seed: ReadonlyArray<Note> = sampleNotes) =>
   Layer.mergeAll(
     Router.memory({ routes: AppRoute, url }),
     AtomRegistry.layer,
     memoryStorage,
-    heldNotes(sampleNotes)
+    heldNotes(seed)
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
 type AnyPlay = HtmlPlay.HtmlPlay<any, any, any, any>;
@@ -76,5 +77,5 @@ export const releaseInTurn = Effect.fn(function* (method: HeldCall["method"]) {
 
 export const liveIds = Effect.gen(function* () {
   const held = yield* Held;
-  return (yield* held.server.list({})).map((note) => note.id);
+  return (yield* held.server.list()).notes.map((note) => note.id);
 });

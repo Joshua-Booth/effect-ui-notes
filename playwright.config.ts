@@ -47,7 +47,8 @@ export default defineConfig({
     contextOptions: { reducedMotion: "reduce" },
   },
   // `readme` runs first, while the database holds only the sample notes, and
-  // photographs the app for the README.
+  // photographs the app for the README. `long-list` runs last, as its many
+  // notes would push the other tests' notes off the screen.
   projects: [
     {
       name: "readme",
@@ -56,8 +57,14 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: "readme-screenshot.e2e.ts",
+      testIgnore: ["readme-screenshot.e2e.ts", "long-list.e2e.ts"],
       dependencies: ["readme"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "long-list",
+      testMatch: "long-list.e2e.ts",
+      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],

@@ -4,7 +4,7 @@ import type { Html } from "effect/ui/html";
 import * as stylex from "@stylexjs/stylex";
 import { DateTime } from "effect";
 
-import type { Note } from "#shared/api";
+import type { NoteSummary } from "#shared/api";
 import { type Elapsed, elapsed } from "#shared/i18n";
 import { AppRoute } from "#shared/routes";
 import {
@@ -86,10 +86,11 @@ const noteHref = (id: string, listTag: string | null | undefined) =>
     search: listTag == null ? {} : { tag: listTag },
   });
 
-const excerpt = (note: Note) =>
-  note.body.trim() === "" ? t("noText") : note.body;
-
-const edited = <M>(h: Html.H<M>, note: Note, now: DateTime.Utc | null) => {
+const edited = <M>(
+  h: Html.H<M>,
+  note: NoteSummary,
+  now: DateTime.Utc | null
+) => {
   const since = now === null ? null : elapsed(note.updatedAt, now);
   const text = editedText(note.updatedAt, since);
   return (
@@ -110,7 +111,7 @@ const edited = <M>(h: Html.H<M>, note: Note, now: DateTime.Utc | null) => {
 
 const details = <M, R>(
   h: Html.H<M>,
-  note: Note,
+  note: NoteSummary,
   now: DateTime.Utc | null,
   tags: View.Children<M, R>
 ) =>
@@ -119,12 +120,14 @@ const details = <M, R>(
     .children(
       edited(h, note, now),
       note.tags.length > 0 && h.span.class(sx(styles.tags)).children(...tags),
-      h.span.class(sx(styles.excerpt)).children(excerpt(note))
+      h.span
+        .class(sx(styles.excerpt))
+        .children(note.excerpt === "" ? t("noText") : note.excerpt)
     );
 
 const noteLink = <M, R>(
   h: Html.H<M>,
-  note: Note,
+  note: NoteSummary,
   { tags = [], now = null, listTag, linkRef, onOpen }: NoteCardSlots<M, R>
 ) => {
   const link = h.a
@@ -139,7 +142,7 @@ const noteLink = <M, R>(
 
 export const NoteCard = <M, R = never>(
   h: Html.H<M>,
-  note: Note,
+  note: NoteSummary,
   slots: NoteCardSlots<M, R> = {}
 ) =>
   h.div

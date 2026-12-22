@@ -4,23 +4,29 @@ import {
   asc,
   desc,
   eq,
+  gt,
   inArray,
   isNull,
   not,
+  or,
   sql,
 } from "drizzle-orm";
 import { Context, DateTime, Effect, Layer } from "effect";
 
 import {
-  type DeletedTag,
   type Note,
   NoteConflict,
   type NoteDraft,
   NoteNotFound,
+  type NotesCursor,
+  type NotesPage,
   normalizeTag,
   normalizeTags,
+  notesPage,
+  notesPageSize,
   noteTagsMax,
   type StoredTagColor,
+  type TaggedNotes,
   TagNotFound,
   type TagSummary,
 } from "../api/contract.ts";
@@ -32,7 +38,8 @@ export class NotesRepo extends Context.Service<
   {
     list(options?: {
       readonly tag?: string | undefined;
-    }): Effect.Effect<ReadonlyArray<Note>>;
+      readonly after?: NotesCursor | undefined;
+    }): Effect.Effect<NotesPage>;
     get(id: string): Effect.Effect<Note, NoteNotFound>;
     create(
       title: string,
@@ -47,7 +54,8 @@ export class NotesRepo extends Context.Service<
     delete(id: string): Effect.Effect<void, NoteNotFound>;
     restore(id: string): Effect.Effect<Note, NoteNotFound>;
     readonly listTags: Effect.Effect<ReadonlyArray<TagSummary>>;
-    deleteTag(name: string): Effect.Effect<DeletedTag, TagNotFound>;
+    taggedNotes(name: string): Effect.Effect<TaggedNotes>;
+    deleteTag(name: string): Effect.Effect<TaggedNotes, TagNotFound>;
     restoreTag(name: string, ids: ReadonlyArray<string>): Effect.Effect<void>;
     setTagColor(
       name: string,
@@ -79,21 +87,21 @@ export class NotesRepo extends Context.Service<
         .as("tag_rows");
 
       return NotesRepo.of({
-        list: (options = {}) =>
+        list: ({ tag, after } = {}) =>
           db
             .select()
             .from(notes)
             .where(
-              options.tag === undefined
-                ? live
-                : and(
-                    live,
-                    arrayContains(notes.tags, [normalizeTag(options.tag)])
-                  )
+              and(
+                live,
+                tag === undefined ? undefined : hasTag(tag),
+                after === undefined ? undefined : isAfter(after)
+              )
             )
-            .orderBy(desc(notes.pinned), desc(notes.updatedAt), asc(notes.id))
+            .orderBy(desc(notes.pinned), desc(editedAt), asc(notes.id))
+            .limit(notesPageSize + 1)
             .pipe(
-              Effect.map((rows) => rows.map(toNote)),
+              Effect.map((rows) => notesPage(rows.map(toNote))),
               Effect.orDie
             ),
         get,
@@ -174,6 +182,12 @@ export class NotesRepo extends Context.Service<
           .groupBy(tagRows.name, tagColors.color)
           .orderBy(sql`${tagRows.name} collate "C"`)
           .pipe(Effect.orDie),
+        taggedNotes: (name) =>
+          db
+            .select({ id: notes.id })
+            .from(notes)
+            .where(hasTag(name))
+            .pipe(Effect.map(sortedIds), Effect.orDie),
         // Deleted notes lose the tag and get it back too, so undoing a note's
         // delete and a tag's delete works in either order.
         deleteTag: Effect.fnUntraced(function* (name: string) {
@@ -192,7 +206,7 @@ export class NotesRepo extends Context.Service<
           if (rows.length === 0) {
             return yield* new TagNotFound({ tag });
           }
-          return { ids: rows.map((row) => row.id).sort() };
+          return sortedIds(rows);
         }),
         restoreTag: Effect.fnUntraced(function* (
           name: string,
@@ -231,6 +245,20 @@ export class NotesRepo extends Context.Service<
 }
 
 const live = isNull(notes.deletedAt);
+
+const hasTag = (tag: string) => arrayContains(notes.tags, [normalizeTag(tag)]);
+
+// A cursor holds whole milliseconds, so the list is sorted by them too.
+const editedAt = sql`date_trunc('milliseconds', ${notes.updatedAt})`;
+
+const isAfter = ({ pinned, updatedAt, id }: NotesCursor) => {
+  const row = sql`(${notes.pinned}, ${editedAt})`;
+  const cursor = sql`(${pinned}::boolean, ${DateTime.formatIso(updatedAt)}::timestamptz)`;
+  return or(
+    sql`${row} < ${cursor}`,
+    and(sql`${row} = ${cursor}`, gt(notes.id, id))
+  );
+};
 
 type Transaction = Parameters<
   Parameters<Database["Service"]["transaction"]>[0]
@@ -279,6 +307,10 @@ const addTag =
         updatedAt: now,
       })
       .where(eq(notes.id, row.id));
+
+const sortedIds = (rows: ReadonlyArray<Pick<NoteRow, "id">>): TaggedNotes => ({
+  ids: rows.map((row) => row.id).sort(),
+});
 
 const toNote = (row: NoteRow): Note => ({
   id: row.id,

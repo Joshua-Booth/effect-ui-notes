@@ -1,22 +1,22 @@
 import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { makeNote } from "#shared/testing";
+import { makeSummary } from "#shared/testing";
 
 import { withPendingPins } from "../pinned.ts";
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
 
 const notes = [
-  makeNote({
+  makeSummary({
     id: "b",
     title: "B",
     pinned: true,
     updatedAt: at("2026-12-01T09:00:00Z"),
   }),
-  makeNote({ id: "c", title: "C", updatedAt: at("2026-12-03T09:00:00Z") }),
-  makeNote({ id: "a", title: "A", updatedAt: at("2026-12-02T09:00:00Z") }),
-  makeNote({ id: "d", title: "D", updatedAt: at("2026-12-02T09:00:00Z") }),
+  makeSummary({ id: "c", title: "C", updatedAt: at("2026-12-03T09:00:00Z") }),
+  makeSummary({ id: "a", title: "A", updatedAt: at("2026-12-02T09:00:00Z") }),
+  makeSummary({ id: "d", title: "D", updatedAt: at("2026-12-02T09:00:00Z") }),
 ];
 
 const withPinned = (id: string, wanted: boolean) => (list: typeof notes) =>

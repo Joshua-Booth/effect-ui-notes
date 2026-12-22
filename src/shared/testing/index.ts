@@ -2,7 +2,7 @@ import { DateTime, Layer, Predicate } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import { type MessageLog, Router } from "effect/ui";
 
-import type { Notes, Note } from "#shared/api";
+import { type Note, type Notes, summarize } from "#shared/api";
 import { AppRoute } from "#shared/routes";
 
 export const makeNote = (
@@ -15,6 +15,21 @@ export const makeNote = (
   updatedAt: DateTime.makeUnsafe("2026-12-01T09:00:00Z"),
   ...note,
 });
+
+// Newest first: "Note 0", "Note 1" and so on, a minute apart.
+export const manyNotes = (count: number): ReadonlyArray<Note> =>
+  Array.from({ length: count }, (_, index) =>
+    makeNote({
+      id: `note-${index}`,
+      title: `Note ${index}`,
+      updatedAt: DateTime.makeUnsafe("2026-12-01T09:00:00Z").pipe(
+        DateTime.subtract({ minutes: index })
+      ),
+    })
+  );
+
+export const makeSummary = (note: Parameters<typeof makeNote>[0]) =>
+  summarize(makeNote(note));
 
 export const sampleNotes: ReadonlyArray<Note> = [
   makeNote({

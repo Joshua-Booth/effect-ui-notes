@@ -3,14 +3,24 @@ import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 
 import { App, appProps } from "../app.ts";
-import { appAt, body, failAll, save, status } from "./held-app.ts";
+import {
+  appAt,
+  body,
+  failAll,
+  releaseAll,
+  rowLink,
+  save,
+  status,
+} from "./held-app.ts";
 import { Held } from "./held-notes.ts";
 
 const alert = HtmlLocator.role("alert");
 const tryAgain = HtmlLocator.role("button", { name: "Try again" });
+
+const readOnlyPreview = Locator.attr("inert");
 
 const saved = Effect.gen(function* () {
   const held = yield* Held;
@@ -91,6 +101,38 @@ layer(appAt("/notes/groceries"), { buildPerTest: true })(
         yield* play.expect(status).toHaveText("All changes saved");
         assert.strictEqual((yield* saved).body, "Oat milk");
       })
+    );
+
+    it.effect(
+      "never edits the list's cut-off text when another window saved a longer one",
+      () =>
+        Effect.gen(function* () {
+          const held = yield* Held;
+          const router = yield* Router.Router;
+          const play = yield* HtmlPlay.make(App, appProps);
+          const longText = "Oat milk. ".repeat(100);
+          const { title, tags, version } = yield* saved;
+          yield* held.server.save("groceries", {
+            title,
+            tags,
+            version,
+            body: longText,
+          });
+          yield* router.navigate("/");
+          yield* TestHost.settle;
+
+          held.holdRequests("get");
+          yield* play.click(rowLink("Groceries"));
+          yield* router.navigate("/notes/groceries");
+          yield* TestHost.settle;
+          yield* play.expect(readOnlyPreview).toExist();
+          yield* releaseAll(held.waiting("get"));
+
+          yield* play.expect(body).toHaveValue(longText);
+          yield* play.type(body, `${longText}Eggs.`);
+          yield* play.click(save);
+          assert.strictEqual((yield* saved).body, `${longText}Eggs.`);
+        })
     );
   }
 );

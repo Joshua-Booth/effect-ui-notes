@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect } from "effect";
 import { TestClock } from "effect/testing";
 
-import { type Note, Notes } from "../index.ts";
+import { type Note, Notes, notesPageSize, summarize } from "../index.ts";
 
 const seeded: Note = {
   id: "seeded",
@@ -18,6 +18,10 @@ const nine = Array.from({ length: 9 }, (_, index) => `full ${index}`);
 const other: Note = { ...seeded, id: "other", tags: ["home", "zebra"] };
 const full: Note = { ...seeded, id: "full", tags: [...nine, "home"] };
 const hidden: Note = { ...seeded, id: "hidden" };
+const sameTime = Array.from({ length: notesPageSize + 20 }, (_, index) => ({
+  ...seeded,
+  id: `same-${1000 + index}`,
+}));
 
 describe("Notes.layerMemory", () => {
   it.effect("saves tags the way the server stores them", () =>
@@ -61,7 +65,7 @@ describe("Notes.layerMemory", () => {
       assert.strictEqual(tooMany._tag, "ApiUnavailable");
       const blank = yield* notes.create("Blank", ["   "]).pipe(Effect.flip);
       assert.strictEqual(blank._tag, "ApiUnavailable");
-      assert.deepStrictEqual(yield* notes.list(), []);
+      assert.deepStrictEqual((yield* notes.list()).notes, []);
     }).pipe(Effect.provide(Notes.layerMemory()))
   );
 
@@ -105,18 +109,31 @@ describe("Notes.layerMemory", () => {
         });
         yield* notes.setPinned(second.id, true);
 
-        const all = yield* notes.list();
+        const { notes: all } = yield* notes.list();
         assert.deepStrictEqual(
           all.map((note) => note.id),
           [second.id, first.id, seeded.id]
         );
 
-        const home = yield* notes.list({ tag: " HOME " });
+        const { notes: home } = yield* notes.list({ tag: " HOME " });
         assert.deepStrictEqual(
           home.map((note) => note.id),
           [first.id, seeded.id]
         );
       }).pipe(Effect.provide(Notes.layerMemory([seeded])))
+  );
+
+  it.effect("lists notes edited at the same time once each, page by page", () =>
+    Effect.gen(function* () {
+      const notes = yield* Notes;
+      const first = yield* notes.list();
+      const second = yield* notes.list({ after: first.next! });
+      assert.isNull(second.next);
+      assert.deepStrictEqual(
+        [...first.notes, ...second.notes].map((note) => note.id),
+        sameTime.map((note) => note.id)
+      );
+    }).pipe(Effect.provide(Notes.layerMemory(sameTime)))
   );
 
   it.effect("pins without bumping version or updatedAt", () =>
@@ -167,11 +184,11 @@ describe("Notes.layerMemory", () => {
         yield* tag(notes.setPinned(seeded.id, true)),
         "NoteNotFound"
       );
-      assert.deepStrictEqual(yield* notes.list(), []);
+      assert.deepStrictEqual((yield* notes.list()).notes, []);
       assert.deepStrictEqual(yield* notes.listTags(), []);
 
       assert.deepStrictEqual(yield* notes.restore(seeded.id), seeded);
-      assert.deepStrictEqual(yield* notes.list(), [seeded]);
+      assert.deepStrictEqual((yield* notes.list()).notes, [summarize(seeded)]);
       assert.deepStrictEqual(yield* notes.restore(seeded.id), seeded);
       assert.strictEqual(yield* tag(notes.restore("missing")), "NoteNotFound");
     }).pipe(Effect.provide(Notes.layerMemory([seeded])))
@@ -185,7 +202,7 @@ describe("Notes.layerMemory", () => {
       assert.strictEqual(first.id, id);
       yield* notes.delete(id);
       assert.deepStrictEqual(yield* notes.create("Sent twice", [], id), first);
-      assert.deepStrictEqual(yield* notes.list(), [first]);
+      assert.deepStrictEqual((yield* notes.list()).notes, [summarize(first)]);
       const bad = yield* notes.create("Bad id", [], "../1").pipe(Effect.flip);
       assert.strictEqual(bad._tag, "ApiUnavailable");
     }).pipe(Effect.provide(Notes.layerMemory()))

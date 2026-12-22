@@ -216,6 +216,41 @@ layer(appAt("/?tag=shopping"), { buildPerTest: true })(
     );
 
     it.effect(
+      "puts the tag back after a lost answer, even if the list never loaded",
+      () =>
+        Effect.gen(function* () {
+          const held = yield* Held;
+          held.holdRequests("list");
+          held.holdResponses("deleteTag");
+          const play = yield* HtmlPlay.make(App, appProps);
+
+          yield* deleteTag(play);
+          yield* failAll(held.waiting("deleteTag"));
+          yield* TestClock.adjust("5 seconds");
+          yield* play.click(undo);
+          assert.deepStrictEqual(yield* groceriesTags, ["shopping"]);
+        })
+    );
+
+    it.effect("keeps the tag when its notes can't be read first", () =>
+      Effect.gen(function* () {
+        const held = yield* Held;
+        const play = yield* HtmlPlay.make(App, appProps);
+        held.holdRequests("taggedNotes");
+
+        yield* deleteTag(play);
+        yield* failAll(held.waiting("taggedNotes"));
+
+        yield* play
+          .expect(
+            Locator.text("Couldn't delete the tag “shopping”. Try again.")
+          )
+          .toExist();
+        assert.deepStrictEqual(yield* groceriesTags, ["shopping"]);
+      })
+    );
+
+    it.effect(
       "closes the toast when an Undo landed and only its answer was lost",
       () =>
         Effect.gen(function* () {

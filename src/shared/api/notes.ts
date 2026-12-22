@@ -1,8 +1,7 @@
-import { Context, DateTime, Effect, Layer, Schema } from "effect";
+import { Context, DateTime, Effect, Layer, Order, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import {
-  type DeletedTag,
   NewNote,
   type Note,
   NoteConflict,
@@ -10,11 +9,15 @@ import {
   NoteDraftTag,
   NoteNotFound,
   NotesApi,
+  type NotesCursor,
+  type NotesPage,
+  notesPage,
   noteTagsMax,
   normalizeTag,
   normalizeTags,
   type StoredTagColor,
   TagColor,
+  type TaggedNotes,
   TagNotFound,
   type TagSummary,
 } from "./contract.ts";
@@ -31,6 +34,7 @@ const everyCall = (
   delete: () => answer,
   restore: () => answer,
   listTags: () => answer,
+  taggedNotes: () => answer,
   deleteTag: () => answer,
   restoreTag: () => answer,
   setTagColor: () => answer,
@@ -45,7 +49,8 @@ export class Notes extends Context.Service<
   {
     list(options?: {
       readonly tag?: string | undefined;
-    }): Effect.Effect<ReadonlyArray<Note>, ApiUnavailable>;
+      readonly after?: NotesCursor | undefined;
+    }): Effect.Effect<NotesPage, ApiUnavailable>;
     get(id: string): Effect.Effect<Note, NoteNotFound | ApiUnavailable>;
     create(
       title: string,
@@ -63,9 +68,10 @@ export class Notes extends Context.Service<
     delete(id: string): Effect.Effect<void, NoteNotFound | ApiUnavailable>;
     restore(id: string): Effect.Effect<Note, NoteNotFound | ApiUnavailable>;
     listTags(): Effect.Effect<ReadonlyArray<TagSummary>, ApiUnavailable>;
+    taggedNotes(name: string): Effect.Effect<TaggedNotes, ApiUnavailable>;
     deleteTag(
       name: string
-    ): Effect.Effect<DeletedTag, TagNotFound | ApiUnavailable>;
+    ): Effect.Effect<TaggedNotes, TagNotFound | ApiUnavailable>;
     restoreTag(
       name: string,
       ids: ReadonlyArray<string>
@@ -81,8 +87,7 @@ export class Notes extends Context.Service<
     Effect.gen(function* () {
       const client = yield* HttpApiClient.make(NotesApi);
       return Notes.of({
-        list: (options = {}) =>
-          client.notes.list({ query: { tag: options.tag } }).pipe(keepErrors()),
+        list: (query = {}) => client.notes.list({ query }).pipe(keepErrors()),
         get: (id) =>
           client.notes.get({ params: { id } }).pipe(keepErrors("NoteNotFound")),
         create: (title, tags, id) =>
@@ -106,6 +111,8 @@ export class Notes extends Context.Service<
             .restore({ params: { id } })
             .pipe(keepErrors("NoteNotFound")),
         listTags: () => client.tags.list().pipe(keepErrors()),
+        taggedNotes: (name) =>
+          client.tags.notes({ params: { name } }).pipe(keepErrors()),
         deleteTag: (name) =>
           client.tags
             .delete({ params: { name } })
@@ -158,23 +165,34 @@ export class Notes extends Context.Service<
         });
       const all = () => Array.from(notes.values());
       const live = () => all().filter((note) => !deleted.has(note.id));
+      const tagged = (tag: string) =>
+        all().filter((note) => note.tags.includes(tag));
+      const idsOf = (found: ReadonlyArray<Note>): TaggedNotes => ({
+        ids: found.map((note) => note.id).sort(),
+      });
       const retag = (note: Note, tags: ReadonlyArray<string>) =>
         Effect.map(DateTime.now, (updatedAt) =>
           touch({ ...note, tags, version: note.version + 1, updatedAt })
         );
-      const newestFirst = (a: Note, b: Note) =>
+      const newestFirst = (a: NotesCursor, b: NotesCursor) =>
         Number(b.pinned) - Number(a.pinned) ||
         DateTime.Order(b.updatedAt, a.updatedAt) ||
-        (touched.get(b.id) ?? 0) - (touched.get(a.id) ?? 0);
+        (touched.get(b.id) ?? 0) - (touched.get(a.id) ?? 0) ||
+        Order.String(a.id, b.id);
       return Notes.of({
-        list: (options = {}) =>
-          Effect.sync(() => {
-            const tag =
-              options.tag === undefined ? undefined : normalizeTag(options.tag);
-            return live()
-              .filter((note) => tag === undefined || note.tags.includes(tag))
-              .sort(newestFirst);
-          }),
+        list: ({ tag, after } = {}) =>
+          Effect.sync(() =>
+            notesPage(
+              live()
+                .filter(
+                  (note) =>
+                    (tag === undefined ||
+                      note.tags.includes(normalizeTag(tag))) &&
+                    (after === undefined || newestFirst(after, note) < 0)
+                )
+                .sort(newestFirst)
+            )
+          ),
         get: find,
         create: (title, tags = [], id) =>
           Effect.gen(function* () {
@@ -240,20 +258,22 @@ export class Notes extends Context.Service<
               color: colors.get(name) ?? null,
             })).sort((a, b) => (a.name < b.name ? -1 : 1));
           }),
+        taggedNotes: (name) =>
+          Effect.sync(() => idsOf(tagged(normalizeTag(name)))),
         deleteTag: (name) =>
           Effect.gen(function* () {
             const tag = normalizeTag(name);
-            const tagged = all().filter((note) => note.tags.includes(tag));
-            if (tagged.length === 0) {
+            const found = tagged(tag);
+            if (found.length === 0) {
               return yield* new TagNotFound({ tag });
             }
-            for (const note of tagged) {
+            for (const note of found) {
               yield* retag(
                 note,
                 note.tags.filter((other) => other !== tag)
               );
             }
-            return { ids: tagged.map((note) => note.id).sort() };
+            return idsOf(found);
           }),
         restoreTag: (name, ids) =>
           Effect.gen(function* () {

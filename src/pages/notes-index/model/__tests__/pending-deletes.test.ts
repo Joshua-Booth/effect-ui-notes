@@ -1,17 +1,17 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { makeNote } from "#shared/testing";
+import { makeSummary } from "#shared/testing";
 
 import { PendingDeletes, withoutPending } from "../pending-deletes.ts";
 
-const groceries = makeNote({
+const groceries = makeSummary({
   id: "groceries",
   title: "Groceries",
   tags: ["home", "shopping"],
 });
-const trip = makeNote({ id: "trip", title: "Trip", tags: ["travel"] });
-const reading = makeNote({ id: "reading", title: "Reading list" });
+const trip = makeSummary({ id: "trip", title: "Trip", tags: ["travel"] });
+const reading = makeSummary({ id: "reading", title: "Reading list" });
 
 describe("withoutPending", () => {
   it("leaves the notes as they are with nothing being deleted", () => {

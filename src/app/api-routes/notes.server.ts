@@ -10,7 +10,7 @@ export const NotesHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const repo = yield* NotesRepo;
     return handlers.handleAll({
-      list: ({ query }) => repo.list({ tag: query.tag }),
+      list: ({ query }) => repo.list(query),
       get: ({ params }) => repo.get(params.id),
       create: ({ payload }) =>
         repo.create(payload.title, payload.tags, payload.id),
