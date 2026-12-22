@@ -17,6 +17,8 @@ import {
   Creations,
   failCreation,
   forgetCreation,
+  forgetFailed,
+  noCreations,
   NotesIndexPage,
   openCreation,
   type PendingDeletes,
@@ -226,6 +228,13 @@ const tagFilter = (tag: string | undefined) => {
 const listTag = (route: AppRoute) =>
   route._tag === "Index" ? tagFilter(route.search.tag) : undefined;
 
+// Once a note is open, the user knows it was made, so typing its title again
+// asks for another one.
+const followRoute = (creations: Creations, from: AppRoute, to: AppRoute) => {
+  const changed = changeList(creations, listTag(from), listTag(to));
+  return to._tag === "Note" ? forgetFailed(changed, to.params.id) : changed;
+};
+
 const openNote = (id: string, tag: string | null) =>
   AppNavigation.Note.push({
     params: { id },
@@ -309,7 +318,7 @@ const moveOn = (
 export const App = AppDef.make({
   init: ($) => ({
     route: $.props.route,
-    creations: [],
+    creations: noCreations,
     deletions: noDeletions,
     pins: [],
     sidebarOpen: $.props.sidebarOpen,
@@ -320,11 +329,7 @@ export const App = AppDef.make({
     ChangedRoute: ($, { route }) =>
       $.evolve({
         route,
-        creations: changeList(
-          $.model.creations,
-          listTag($.model.route),
-          listTag(route)
-        ),
+        creations: followRoute($.model.creations, $.model.route, route),
       })
         .run(
           HtmlCommand.focus(MainRef, () => Component.noop, {
@@ -357,13 +362,13 @@ export const App = AppDef.make({
       return CreateNoteResult.match(result, {
         SucceededCreateNote: ({ note }) =>
           onList
-            ? $.evolve({ creations: openCreation(creations, tag) }).run(
+            ? $.evolve({ creations: openCreation(creations, tag, title) }).run(
                 openNote(note.id, tag)
               )
             : $.evolve({ creations: forgetCreation(creations, tag) }),
         FailedCreateNote: ({ id }) => {
           const failed = $.evolve({
-            creations: failCreation(creations, tag, id),
+            creations: failCreation(creations, { tag, title, id }),
           });
           return onList
             ? failed

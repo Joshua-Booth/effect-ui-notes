@@ -8,10 +8,9 @@ import { CreateNoteForm } from "../create-note-form.ts";
 const creating: Creation = {
   tag: null,
   title: "Groceries",
-  id: null,
   stage: "creating",
 };
-const failed: Creation = { ...creating, id: "n1", stage: "failed" };
+const failed: Creation = { ...creating, stage: "failed" };
 
 export const CreateNoteFormCases = Case.make(CreateNoteForm, {
   empty: { props: { creation: null } },

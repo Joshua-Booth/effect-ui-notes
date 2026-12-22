@@ -26,6 +26,20 @@ const createFerry = Effect.fn(function* (
   yield* play.click(create);
 });
 
+// The note is made, but every answer that would say so is lost.
+const loseFerry = Effect.fn(function* (
+  play: HtmlPlay.HtmlPlay<any, any, any, any>
+) {
+  const held = yield* Held;
+  held.holdResponses("create");
+  held.holdRequests("get");
+  yield* createFerry(play);
+  yield* failAll(held.waiting("create"));
+  yield* TestClock.adjust("5 seconds");
+  held.letThrough("create", "get");
+  yield* play.expect(createFailed).toExist();
+});
+
 // Settles so that a request the old page cut off no longer counts as waiting.
 const go = Effect.fn(function* (url: string) {
   const router = yield* Router.Router;
@@ -264,5 +278,49 @@ layer(appAt("/"), { buildPerTest: true })("App creating a note", (it) => {
       yield* play.expect(createFailed).toBeAbsent();
       yield* play.expect(newNote).toHaveValue("");
     })
+  );
+
+  it.effect(
+    "makes one note when the title is typed again after leaving a failure",
+    () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, appProps);
+        yield* loseFerry(play);
+        yield* go("/notes/groceries");
+        yield* go("/");
+
+        yield* createFerry(play);
+        assert.lengthOf(yield* notesNamed("Ferry times"), 1);
+      })
+  );
+
+  it.effect(
+    "makes one note when the title is typed again after making another note",
+    () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, appProps);
+        yield* loseFerry(play);
+        yield* play.type(newNote, "Packing list");
+        yield* play.click(create);
+        yield* go("/");
+
+        yield* createFerry(play);
+        assert.lengthOf(yield* notesNamed("Ferry times"), 1);
+      })
+  );
+
+  it.effect(
+    "makes a second note with the same title once the first has been opened",
+    () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, appProps);
+        yield* loseFerry(play);
+        const [made] = yield* notesNamed("Ferry times");
+        yield* go(`/notes/${made?.id}`);
+        yield* go("/");
+
+        yield* createFerry(play);
+        assert.lengthOf(yield* notesNamed("Ferry times"), 2);
+      })
   );
 });
