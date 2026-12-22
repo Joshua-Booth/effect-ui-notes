@@ -323,4 +323,71 @@ layer(appAt("/"), { buildPerTest: true })("App creating a note", (it) => {
         assert.lengthOf(yield* notesNamed("Ferry times"), 2);
       })
   );
+
+  it.effect(
+    "makes one note when the title is typed again after a failure and a reload",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.scoped(
+          Effect.flatMap(HtmlPlay.make(App, appProps), loseFerry)
+        );
+
+        yield* createFerry(yield* HtmlPlay.make(App, appProps));
+        assert.lengthOf(yield* notesNamed("Ferry times"), 1);
+      })
+  );
+
+  it.effect(
+    "makes one note when the page is reloaded before the create's answer",
+    () =>
+      Effect.gen(function* () {
+        const held = yield* Held;
+        held.holdResponses("create");
+        yield* Effect.scoped(
+          Effect.flatMap(HtmlPlay.make(App, appProps), createFerry)
+        );
+        held.letThrough("create");
+
+        yield* createFerry(yield* HtmlPlay.make(App, appProps));
+        assert.lengthOf(yield* notesNamed("Ferry times"), 1);
+      })
+  );
+
+  it.effect(
+    "makes a second note once the first has been opened by loading its page",
+    () =>
+      Effect.gen(function* () {
+        yield* Effect.scoped(
+          Effect.flatMap(HtmlPlay.make(App, appProps), loseFerry)
+        );
+        const [made] = yield* notesNamed("Ferry times");
+        yield* go(`/notes/${made?.id}`);
+
+        const play = yield* HtmlPlay.make(App, appProps);
+        yield* go("/");
+        yield* createFerry(play);
+        assert.lengthOf(yield* notesNamed("Ferry times"), 2);
+      })
+  );
+
+  it.effect(
+    "gives the note back on a retry even when it was opened before the failure",
+    () =>
+      Effect.gen(function* () {
+        const held = yield* Held;
+        const play = yield* HtmlPlay.make(App, appProps);
+        held.holdResponses("create");
+        yield* createFerry(play);
+        const [made] = yield* notesNamed("Ferry times");
+        yield* go(`/notes/${made?.id}`);
+        held.holdRequests("get");
+        yield* failAll(held.waiting("create"));
+        yield* TestClock.adjust("5 seconds");
+        held.letThrough("create", "get");
+
+        yield* go("/");
+        yield* play.click(create);
+        assert.lengthOf(yield* notesNamed("Ferry times"), 1);
+      })
+  );
 });

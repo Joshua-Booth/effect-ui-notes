@@ -1,5 +1,4 @@
 import { Effect, Layer } from "effect";
-import { KeyValueStore } from "effect/persistence";
 import { AtomRegistry } from "effect/reactivity";
 import { Router } from "effect/ui";
 import { HtmlLocator, type HtmlPlay } from "effect/ui/html/testing";
@@ -9,12 +8,13 @@ import { AppRoute } from "#shared/routes";
 import { sampleNotes } from "#shared/testing";
 
 import { Held, type HeldCall, heldNotes } from "./held-notes.ts";
+import { memoryStorage } from "./memory-storage.ts";
 
 export const appAt = (url: string) =>
   Layer.mergeAll(
     Router.memory({ routes: AppRoute, url }),
     AtomRegistry.layer,
-    KeyValueStore.layerMemory,
+    memoryStorage,
     heldNotes(sampleNotes)
   ).pipe(Layer.provideMerge(TestHost.layer()));
 

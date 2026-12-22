@@ -1,5 +1,4 @@
 import { Effect, Layer, Option } from "effect";
-import { KeyValueStore } from "effect/persistence";
 import { Case } from "effect/ui/testing";
 
 import { ApiUnavailable, Notes } from "#shared/api";
@@ -7,6 +6,7 @@ import { AppRoute } from "#shared/routes";
 import { atUrl, sampleNotes } from "#shared/testing";
 
 import { App } from "../app.ts";
+import { memoryStorage } from "./memory-storage.ts";
 
 const unpinned = sampleNotes.map((note) => ({ ...note, pinned: false }));
 
@@ -57,7 +57,7 @@ const at = (
     sidebarOpen,
     appleKeys: true,
   },
-  layer: Layer.merge(atUrl(url, notes), KeyValueStore.layerMemory),
+  layer: Layer.merge(atUrl(url, notes), memoryStorage),
 });
 
 export const AppCases = Case.make(App, {

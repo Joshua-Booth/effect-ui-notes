@@ -25,6 +25,35 @@ test("creates a note, saves typing by itself, and keeps it after a reload", asyn
   ).toContainText("Ferry at nine");
 });
 
+test("makes one note when a lost create is typed again after a reload", async ({
+  page,
+  unique,
+}) => {
+  const title = `Lost ${unique}`;
+  const create = async () => {
+    await page.getByRole("textbox", { name: "New note" }).fill(title);
+    await page.getByRole("button", { name: "Create note" }).click();
+  };
+  await page.goto("/");
+  await page.route("**/api/notes/*", (route) => route.abort());
+  await page.route("**/api/notes", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    return route.abort();
+  });
+  await create();
+  await expect(page.getByText("Couldn't create the note.")).toBeVisible();
+
+  await page.unrouteAll();
+  await page.reload();
+  await create();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: new RegExp(`^${title} `) })
+  ).toHaveCount(1);
+});
+
 test("saves a draft on the way out instead of dropping it", async ({
   page,
   seed,

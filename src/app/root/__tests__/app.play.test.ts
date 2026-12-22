@@ -1,6 +1,5 @@
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { KeyValueStore } from "effect/persistence";
 import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -10,16 +9,16 @@ import { Notes } from "#shared/api";
 import { atUrl, sampleNotes, transitionsFor } from "#shared/testing";
 
 import { App, appProps } from "../app.ts";
+import { memoryStorage } from "./memory-storage.ts";
 
 const toast = HtmlLocator.role("dialog", { name: "Deleted “Groceries”." });
 const undo = HtmlLocator.role("button", { name: "Undo" });
 const groceriesLink = HtmlLocator.role("link", { name: /^Groceries/ });
 
 const appAt = (url: string) =>
-  Layer.merge(
-    atUrl(url, Notes.layerMemory(sampleNotes)),
-    KeyValueStore.layerMemory
-  ).pipe(Layer.provideMerge(TestHost.layer()));
+  Layer.merge(atUrl(url, Notes.layerMemory(sampleNotes)), memoryStorage).pipe(
+    Layer.provideMerge(TestHost.layer())
+  );
 
 layer(appAt("/"), { buildPerTest: true })("App sidebar", (it) => {
   it.effect("remembers a hidden sidebar for the next visit", () =>

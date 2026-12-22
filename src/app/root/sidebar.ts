@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { Command } from "effect/ui";
 
@@ -58,9 +58,3 @@ export class FocusOutOfSidebar extends Command.Service<FocusOutOfSidebar>()(
 export const appleKeyboard = Effect.sync(() =>
   /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
 );
-
-// Reading localStorage throws where the browser blocks site storage. The
-// sidebar then forgets its state on reload instead of stopping the app.
-export const browserStorage = KeyValueStore.layerStorage(
-  () => localStorage
-).pipe(Layer.catchCause(() => KeyValueStore.layerMemory));

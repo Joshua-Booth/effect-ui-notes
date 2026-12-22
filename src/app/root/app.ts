@@ -10,21 +10,19 @@ import { NotePage } from "#pages/note";
 import {
   changeList,
   closeCreateFailedToast,
+  ConfirmNote,
   createFailedToast,
   CreateNote,
   CreateNoteResult,
   creationIn,
   Creations,
-  failCreation,
   forgetCreation,
-  forgetFailed,
-  noCreations,
+  isBusy,
   NotesIndexPage,
-  openCreation,
   type PendingDeletes,
   SetTagColor,
   SetTagColorResult,
-  startCreation,
+  setCreation,
   tagColorFailedToast,
 } from "#pages/notes-index";
 
@@ -228,12 +226,11 @@ const tagFilter = (tag: string | undefined) => {
 const listTag = (route: AppRoute) =>
   route._tag === "Index" ? tagFilter(route.search.tag) : undefined;
 
-// Once a note is open, the user knows it was made, so typing its title again
-// asks for another one.
-const followRoute = (creations: Creations, from: AppRoute, to: AppRoute) => {
-  const changed = changeList(creations, listTag(from), listTag(to));
-  return to._tag === "Note" ? forgetFailed(changed, to.params.id) : changed;
-};
+// Once a note is open, the user knows it was made.
+const confirmOpened = (route: AppRoute) =>
+  route._tag === "Note"
+    ? [ConfirmNote.make({ id: route.params.id }).pipe(Command.asNoop)]
+    : [];
 
 const openNote = (id: string, tag: string | null) =>
   AppNavigation.Note.push({
@@ -316,45 +313,48 @@ const moveOn = (
   });
 
 export const App = AppDef.make({
-  init: ($) => ({
-    route: $.props.route,
-    creations: noCreations,
-    deletions: noDeletions,
-    pins: [],
-    sidebarOpen: $.props.sidebarOpen,
-    sidebarTip: false,
-    appleKeys: $.props.appleKeys,
-  }),
+  init: ($) =>
+    $.set({
+      route: $.props.route,
+      creations: [],
+      deletions: noDeletions,
+      pins: [],
+      sidebarOpen: $.props.sidebarOpen,
+      sidebarTip: false,
+      appleKeys: $.props.appleKeys,
+    }).run(...confirmOpened($.props.route)),
   update: {
     ChangedRoute: ($, { route }) =>
       $.evolve({
         route,
-        creations: followRoute($.model.creations, $.model.route, route),
+        creations: changeList(
+          $.model.creations,
+          listTag($.model.route),
+          listTag(route)
+        ),
       })
         .run(
           HtmlCommand.focus(MainRef, () => Component.noop, {
             preventScroll: true,
-          })
+          }),
+          ...confirmOpened(route)
         )
         .viewTransition(["navigate"]),
     // The layout runs creates, pins, tag colours and deletes, not the page that
     // asked, so one keeps going and still shows its toast after the page is left.
     RequestedCreate: ($, { tag, title }) => {
-      const step = startCreation($.model.creations, tag, title);
-      return step === null
-        ? $.model
-        : $.evolve({ creations: step.creations }).run(
-            closeCreateFailedToast(tag).pipe(Command.asNoop),
-            CreateNote.make({
-              id: step.id,
-              title,
-              tags: tag === null ? [] : [tag],
-            }).pipe(
-              Command.map((result) =>
-                AppMessage.FinishedCreate({ tag, title, result })
-              )
-            )
-          );
+      const { creations } = $.model;
+      if (isBusy(creationIn(creations, tag))) return $.model;
+      return $.evolve({
+        creations: setCreation(creations, { tag, title, stage: "creating" }),
+      }).run(
+        closeCreateFailedToast(tag).pipe(Command.asNoop),
+        CreateNote.make({ tag, title }).pipe(
+          Command.map((result) =>
+            AppMessage.FinishedCreate({ tag, title, result })
+          )
+        )
+      );
     },
     FinishedCreate: ($, { tag, title, result }) => {
       const { creations, route } = $.model;
@@ -362,13 +362,17 @@ export const App = AppDef.make({
       return CreateNoteResult.match(result, {
         SucceededCreateNote: ({ note }) =>
           onList
-            ? $.evolve({ creations: openCreation(creations, tag, title) }).run(
-                openNote(note.id, tag)
-              )
+            ? $.evolve({
+                creations: setCreation(creations, {
+                  tag,
+                  title,
+                  stage: "opening",
+                }),
+              }).run(openNote(note.id, tag))
             : $.evolve({ creations: forgetCreation(creations, tag) }),
-        FailedCreateNote: ({ id }) => {
+        FailedCreateNote: () => {
           const failed = $.evolve({
-            creations: failCreation(creations, { tag, title, id }),
+            creations: setCreation(creations, { tag, title, stage: "failed" }),
           });
           return onList
             ? failed
@@ -517,6 +521,7 @@ export const App = AppDef.make({
   Component.provide([
     Toaster.layer,
     CreateNote.layer,
+    ConfirmNote.layer,
     SetDeleted.layer,
     DeleteTag.layer,
     RestoreTag.layer,

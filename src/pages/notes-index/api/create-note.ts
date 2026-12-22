@@ -6,17 +6,12 @@ import { confirmLost, Notes, NotesTag } from "#shared/api";
 import { onDefect } from "#shared/lib";
 
 import { CreateNoteResult } from "../model/create-note-result.ts";
+import { UnconfirmedNotes } from "./unconfirmed-notes.ts";
 
 export class CreateNote extends Command.Service<CreateNote>()(
   "notes/CreateNote",
   {
-    // The browser picks the id, so a retry can ask for the same note. Null asks
-    // for a new one.
-    args: {
-      id: Schema.NullOr(Schema.String),
-      title: Schema.String,
-      tags: Schema.Array(Schema.String),
-    },
+    args: { tag: Schema.NullOr(Schema.String), title: Schema.String },
     success: CreateNoteResult,
     invalidates: () => [NotesTag],
   }
@@ -24,10 +19,11 @@ export class CreateNote extends Command.Service<CreateNote>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const notes = yield* Notes;
+      const unconfirmed = yield* UnconfirmedNotes;
       const random = yield* SecureRandom.SecureRandom;
 
-      const create = (id: string, title: string, tags: ReadonlyArray<string>) =>
-        notes.create(title, tags, id).pipe(
+      const create = (id: string, tag: string | null, title: string) =>
+        notes.create(title, tag === null ? [] : [tag], id).pipe(
           confirmLost(
             notes.get(id).pipe(
               Effect.asSome,
@@ -36,15 +32,24 @@ export class CreateNote extends Command.Service<CreateNote>()(
           ),
           Effect.match({
             onSuccess: (note) => CreateNoteResult.SucceededCreateNote({ note }),
-            onFailure: () => CreateNoteResult.FailedCreateNote({ id }),
+            onFailure: () => CreateNoteResult.FailedCreateNote(),
           }),
-          onDefect(CreateNoteResult.FailedCreateNote({ id }))
+          onDefect(CreateNoteResult.FailedCreateNote())
         );
 
-      return ({ id, title, tags }) =>
-        id === null
-          ? Effect.flatMap(random.uuidV4(), (made) => create(made, title, tags))
-          : create(id, title, tags);
+      return Effect.fnUntraced(function* ({ tag, title }) {
+        const id =
+          (yield* unconfirmed.idOf(tag, title)) ?? (yield* random.uuidV4());
+        // Kept before it's sent, as a reload can come before the answer.
+        yield* unconfirmed.add({ id, tag, title });
+        const result = yield* create(id, tag, title);
+        // Opening the note meanwhile confirmed it, but now the user is told it
+        // failed.
+        yield* result._tag === "FailedCreateNote"
+          ? unconfirmed.add({ id, tag, title })
+          : unconfirmed.confirm(id);
+        return result;
+      });
     })
   ).pipe(Layer.provide(SecureRandom.layerWebCrypto));
 }
