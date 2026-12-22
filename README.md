@@ -38,8 +38,6 @@ pnpm check:all
 
 `check` covers formatting, types, lint, spelling, unused code and the unit tests. `check:all` also runs every story and the end-to-end tests in Chromium, so run `pnpm exec playwright install chromium` once first.
 
-Note: Effect UI is unstable, so its API may change.
-
 ## Licence
 
 [0BSD](./LICENSE).
