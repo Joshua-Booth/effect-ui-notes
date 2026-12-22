@@ -41,6 +41,7 @@ const fieldProps = (options: FieldOptions<unknown>) => ({
 
 interface TextFieldOptions<M> extends FieldOptions<M> {
   readonly placeholder?: string;
+  readonly type?: "search";
   readonly action?: View.Content<M>;
   readonly ref?: Renderer.Ref<HTMLInputElement>;
   readonly refusals?: number;
@@ -52,6 +53,7 @@ const textInput = <M>(
   options: TextFieldOptions<M>
 ) => {
   const control = h.input
+    .attr("type", options.type)
     .attr("placeholder", options.placeholder)
     .class(
       sx(
@@ -172,6 +174,9 @@ const styles = stylex.create({
       ":focus-visible": `${focus.width} solid ${color.focus}`,
     },
     outlineOffset: 1,
+    "::placeholder": {
+      color: color.textMuted,
+    },
   },
   input: {
     height: control.height,

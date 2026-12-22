@@ -226,6 +226,10 @@ const tagFilter = (tag: string | undefined) => {
 const listTag = (route: AppRoute) =>
   route._tag === "Index" ? tagFilter(route.search.tag) : undefined;
 
+// Typing in the search box changes the route, but the list stays open.
+const staysOnList = (from: AppRoute, to: AppRoute) =>
+  to._tag === "Index" && listTag(from) === listTag(to);
+
 // Once a note is open, the user knows it was made.
 const confirmOpened = (route: AppRoute) =>
   route._tag === "Note"
@@ -254,7 +258,13 @@ const routeView = (
       const tag = tagFilter(index.search.tag);
       return NotesIndexPage(h, {
         key: tag === null ? "index" : `index:${tag}`,
-        props: { tag, deleting, pins, creation: creationIn(creations, tag) },
+        props: {
+          tag,
+          search: index.search.q ?? "",
+          deleting,
+          pins,
+          creation: creationIn(creations, tag),
+        },
         onEmit: {
           RequestedCreate: ({ title }) =>
             AppMessage.RequestedCreate({ tag, title }),
@@ -325,21 +335,23 @@ export const App = AppDef.make({
     }).run(...confirmOpened($.props.route)),
   update: {
     ChangedRoute: ($, { route }) =>
-      $.evolve({
-        route,
-        creations: changeList(
-          $.model.creations,
-          listTag($.model.route),
-          listTag(route)
-        ),
-      })
-        .run(
-          HtmlCommand.focus(MainRef, () => Component.noop, {
-            preventScroll: true,
-          }),
-          ...confirmOpened(route)
-        )
-        .viewTransition(["navigate"]),
+      staysOnList($.model.route, route)
+        ? $.evolve({ route })
+        : $.evolve({
+            route,
+            creations: changeList(
+              $.model.creations,
+              listTag($.model.route),
+              listTag(route)
+            ),
+          })
+            .run(
+              HtmlCommand.focus(MainRef, () => Component.noop, {
+                preventScroll: true,
+              }),
+              ...confirmOpened(route)
+            )
+            .viewTransition(["navigate"]),
     // The layout runs creates, pins, tag colours and deletes, not the page that
     // asked, so one keeps going and still shows its toast after the page is left.
     RequestedCreate: ($, { tag, title }) => {

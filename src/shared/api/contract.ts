@@ -102,6 +102,27 @@ export const summarize = ({ body, ...note }: Note): NoteSummary => ({
   excerpt: excerptOf(body),
 });
 
+// Without case or accents, so that "kumara" finds "Kūmara". The database does
+// the same to the notes it searches.
+const plainText = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+export const searchWords = (search: string) =>
+  plainText(search)
+    .split(/\s+/)
+    .filter((word) => word !== "");
+
+export const matchesSearch = (
+  { title, body, tags }: Pick<Note, "title" | "body" | "tags">,
+  search: string
+) => {
+  const text = plainText([title, body, ...tags].join(" "));
+  return searchWords(search).every((word) => text.includes(word));
+};
+
 export const notesPageSize = 100;
 
 // Needs one note more than fits, when there is one, to know that another page
@@ -182,6 +203,7 @@ class NotesGroup extends HttpApiGroup.make("notes")
     HttpApiEndpoint.get("list", "/", {
       query: {
         tag: Schema.optional(Schema.String),
+        search: Schema.optional(Schema.String),
         after: Schema.optional(Schema.fromJsonString(NotesCursor)),
       },
       success: NotesPage,

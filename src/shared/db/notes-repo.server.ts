@@ -25,6 +25,7 @@ import {
   notesPage,
   notesPageSize,
   noteTagsMax,
+  searchWords,
   type StoredTagColor,
   type TaggedNotes,
   TagNotFound,
@@ -38,6 +39,7 @@ export class NotesRepo extends Context.Service<
   {
     list(options?: {
       readonly tag?: string | undefined;
+      readonly search?: string | undefined;
       readonly after?: NotesCursor | undefined;
     }): Effect.Effect<NotesPage>;
     get(id: string): Effect.Effect<Note, NoteNotFound>;
@@ -87,7 +89,7 @@ export class NotesRepo extends Context.Service<
         .as("tag_rows");
 
       return NotesRepo.of({
-        list: ({ tag, after } = {}) =>
+        list: ({ tag, search = "", after } = {}) =>
           db
             .select()
             .from(notes)
@@ -95,6 +97,7 @@ export class NotesRepo extends Context.Service<
               and(
                 live,
                 tag === undefined ? undefined : hasTag(tag),
+                ...searchWords(search).map(hasWord),
                 after === undefined ? undefined : isAfter(after)
               )
             )
@@ -247,6 +250,17 @@ export class NotesRepo extends Context.Service<
 const live = isNull(notes.deletedAt);
 
 const hasTag = (tag: string) => arrayContains(notes.tags, [normalizeTag(tag)]);
+
+// The same text as `matchesSearch` looks in.
+const searchedText = sql`lower(regexp_replace(
+  normalize(
+    concat_ws(' ', ${notes.title}, ${notes.body}, array_to_string(${notes.tags}, ' ')),
+    NFKD
+  ),
+  '[\u0300-\u036f]', '', 'g'
+))`;
+
+const hasWord = (word: string) => sql`strpos(${searchedText}, ${word}) > 0`;
 
 // A cursor holds whole milliseconds, so the list is sorted by them too.
 const editedAt = sql`date_trunc('milliseconds', ${notes.updatedAt})`;

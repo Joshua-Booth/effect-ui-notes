@@ -11,6 +11,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   loading: {
     props: {
       tag: null,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -20,6 +21,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   failed: {
     props: {
       tag: null,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -29,6 +31,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   empty: {
     props: {
       tag: null,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -38,6 +41,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   list: {
     props: {
       tag: null,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -47,6 +51,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   withPinned: {
     props: {
       tag: null,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -56,6 +61,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   tagged: {
     props: {
       tag: "travel",
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -65,6 +71,7 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
   worstCase: {
     props: {
       tag: worstCaseNote.tags[0]!,
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,
@@ -74,9 +81,30 @@ export const NotesIndexPageCases = Case.make(NotesIndexPage, {
       Notes.layerMemory([worstCaseNote, ...unpinned])
     ),
   },
+  searched: {
+    props: {
+      tag: null,
+      search: "ferry",
+      deleting: { notes: [], tags: [] },
+      pins: [],
+      creation: null,
+    },
+    layer: atUrl("/?q=ferry", Notes.layerMemory(sampleNotes)),
+  },
+  searchedEmpty: {
+    props: {
+      tag: null,
+      search: "zebra",
+      deleting: { notes: [], tags: [] },
+      pins: [],
+      creation: null,
+    },
+    layer: atUrl("/?q=zebra", Notes.layerMemory(sampleNotes)),
+  },
   taggedEmpty: {
     props: {
       tag: "work",
+      search: "",
       deleting: { notes: [], tags: [] },
       pins: [],
       creation: null,

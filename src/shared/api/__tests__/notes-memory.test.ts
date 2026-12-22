@@ -2,6 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect } from "effect";
 import { TestClock } from "effect/testing";
 
+import { searchableNotes, searches } from "#shared/testing";
+
 import { type Note, Notes, notesPageSize, summarize } from "../index.ts";
 
 const seeded: Note = {
@@ -134,6 +136,17 @@ describe("Notes.layerMemory", () => {
         sameTime.map((note) => note.id)
       );
     }).pipe(Effect.provide(Notes.layerMemory(sameTime)))
+  );
+
+  it.effect.each(Object.entries(searches))("finds “%s”", ([search, titles]) =>
+    Effect.gen(function* () {
+      const notes = yield* Notes;
+      const found = yield* notes.list({ search });
+      assert.deepStrictEqual(
+        found.notes.map((note) => note.title).toSorted(),
+        titles
+      );
+    }).pipe(Effect.provide(Notes.layerMemory(searchableNotes)))
   );
 
   it.effect("pins without bumping version or updatedAt", () =>

@@ -24,6 +24,7 @@ layer(
         yield* TestClock.setTime(at("2026-12-01T09:05:00Z"));
         const play = yield* HtmlPlay.make(NotesIndexPage, {
           tag: null,
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,
@@ -53,6 +54,7 @@ layer(
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(NotesIndexPage, {
           tag: "shopping",
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,

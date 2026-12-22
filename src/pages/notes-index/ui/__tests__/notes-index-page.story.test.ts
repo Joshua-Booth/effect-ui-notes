@@ -23,6 +23,7 @@ describe("NotesIndexPage", () => {
       Effect.gen(function* () {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: null,
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,
@@ -44,6 +45,7 @@ describe("NotesIndexPage", () => {
       Effect.gen(function* () {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: null,
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,
@@ -73,6 +75,7 @@ describe("NotesIndexPage", () => {
     Effect.gen(function* () {
       const s = yield* Story.make(NotesIndexPageNoDeps, {
         tag: null,
+        search: "",
         deleting: { notes: [], tags: [] },
         pins: [],
         creation: null,
@@ -108,6 +111,7 @@ describe("NotesIndexPage", () => {
       Effect.gen(function* () {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: null,
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,
@@ -137,6 +141,7 @@ describe("NotesIndexPage", () => {
       Effect.gen(function* () {
         const s = yield* Story.make(NotesIndexPageNoDeps, {
           tag: "shopping",
+          search: "",
           deleting: { notes: [], tags: [] },
           pins: [],
           creation: null,

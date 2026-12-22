@@ -9,7 +9,10 @@ import { NotesTag } from "../tags.ts";
 export class ListNotes extends Query.InfiniteService<ListNotes>()(
   "notes/ListNotes",
   {
-    args: { tag: Schema.optional(Schema.String) },
+    args: {
+      tag: Schema.optional(Schema.String),
+      search: Schema.optional(Schema.String),
+    },
     page: NotesPage,
     items: (page) => page.notes,
     key: (note) => note.id,
@@ -23,8 +26,8 @@ export class ListNotes extends Query.InfiniteService<ListNotes>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const notes = yield* Notes;
-      return ({ tag }, after) =>
-        notes.list({ tag, after: Option.getOrUndefined(after) });
+      return ({ tag, search }, after) =>
+        notes.list({ tag, search, after: Option.getOrUndefined(after) });
     })
   );
 }

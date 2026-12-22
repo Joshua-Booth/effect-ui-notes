@@ -2,6 +2,7 @@ import { Context, DateTime, Effect, Layer, Order, Schema } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import {
+  matchesSearch,
   NewNote,
   type Note,
   NoteConflict,
@@ -49,6 +50,7 @@ export class Notes extends Context.Service<
   {
     list(options?: {
       readonly tag?: string | undefined;
+      readonly search?: string | undefined;
       readonly after?: NotesCursor | undefined;
     }): Effect.Effect<NotesPage, ApiUnavailable>;
     get(id: string): Effect.Effect<Note, NoteNotFound | ApiUnavailable>;
@@ -180,7 +182,7 @@ export class Notes extends Context.Service<
         (touched.get(b.id) ?? 0) - (touched.get(a.id) ?? 0) ||
         Order.String(a.id, b.id);
       return Notes.of({
-        list: ({ tag, after } = {}) =>
+        list: ({ tag, search = "", after } = {}) =>
           Effect.sync(() =>
             notesPage(
               live()
@@ -188,6 +190,7 @@ export class Notes extends Context.Service<
                   (note) =>
                     (tag === undefined ||
                       note.tags.includes(normalizeTag(tag))) &&
+                    matchesSearch(note, search) &&
                     (after === undefined || newestFirst(after, note) < 0)
                 )
                 .sort(newestFirst)

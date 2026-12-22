@@ -20,6 +20,10 @@ export const Tagged = meta.story(fromCase(NotesIndexPageCases.tagged));
 export const TaggedEmpty = meta.story(
   fromCase(NotesIndexPageCases.taggedEmpty)
 );
+export const Searched = meta.story(fromCase(NotesIndexPageCases.searched));
+export const SearchedEmpty = meta.story(
+  fromCase(NotesIndexPageCases.searchedEmpty)
+);
 export const WorstCase = meta.story(fromCase(NotesIndexPageCases.worstCase));
 
 WorstCase.test(

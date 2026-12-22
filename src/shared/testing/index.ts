@@ -61,6 +61,28 @@ export const sampleNotes: ReadonlyArray<Note> = [
   }),
 ];
 
+export const searchableNotes: ReadonlyArray<Note> = [
+  makeNote({ id: "a", title: "Pumpkin soup", body: "Roast the Kūmara first." }),
+  makeNote({ id: "b", title: "Sunday ROAST", tags: ["cooking"] }),
+  makeNote({ id: "c", title: "50% off_today", body: "Ends\nSunday" }),
+];
+
+// The titles each search finds, whichever server runs it.
+export const searches: Readonly<Record<string, ReadonlyArray<string>>> = {
+  soup: ["Pumpkin soup"],
+  "  SOUP ": ["Pumpkin soup"],
+  kumara: ["Pumpkin soup"],
+  "kūmara soup": ["Pumpkin soup"],
+  roast: ["Pumpkin soup", "Sunday ROAST"],
+  "roast sunday": ["Sunday ROAST"],
+  cook: ["Sunday ROAST"],
+  "sunday 50": ["50% off_today"],
+  "%": ["50% off_today"],
+  _: ["50% off_today"],
+  "soup zebra": [],
+  " ": ["50% off_today", "Pumpkin soup", "Sunday ROAST"],
+};
+
 export const worstCaseNote = makeNote({
   id: "worst-case",
   title:

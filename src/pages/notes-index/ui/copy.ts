@@ -24,6 +24,10 @@ export const en = {
     "Couldn't create the note. Check your connection, then try again.",
   createFailedElsewhere:
     "Couldn't create “{{title}}”. Try again from the list.",
+  search: "Search notes",
+  found_one: "{{count, number}} note found",
+  found_other: "{{count, number}} notes found",
+  foundMany: "More than {{count, number}} notes found",
   loading: "Loading notes…",
   failed: "Couldn't load your notes. Check your connection, then try again.",
   refreshFailed:
@@ -33,7 +37,9 @@ export const en = {
   moreFailed: "Couldn't load more notes.",
   empty: "No notes yet. Give your first one a title above.",
   emptyTagged: "No notes are tagged “{{tag}}”.",
+  emptySearch: "No notes match “{{search}}”.",
   allNotes: "All notes",
+  matchingNotes: "Notes matching “{{search}}”",
   pinned: "Pinned",
   others: "Other notes",
   moreTags_one: "+{{count, number}} more",

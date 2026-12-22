@@ -6,6 +6,7 @@ import {
   Component,
   Head,
   type Query,
+  Router,
   Subscription,
   UiSchema,
 } from "effect/ui";
@@ -25,10 +26,11 @@ import {
   ListNotes,
   ListTags,
   normalizeTag,
+  notesPageSize,
   NoteSummary,
   RefreshNotes,
 } from "#shared/api";
-import { AppNavigation } from "#shared/routes";
+import { AppNavigation, AppRoute } from "#shared/routes";
 import {
   color,
   control,
@@ -43,6 +45,7 @@ import {
   pendingButton,
   SidebarLayout,
   sx,
+  TextField,
   visuallyHidden,
 } from "#shared/ui";
 
@@ -60,6 +63,7 @@ import { TagMenu, TagMenuTrigger } from "./tag-menu.ts";
 
 export const NotesIndexMessage = UiSchema.TaggedEnum({
   SubmittedNote: { title: Schema.String },
+  UpdatedSearch: { text: Schema.String },
   ClickedRetry: {},
   ClickedMore: {},
   ScrolledNotes: { rowsLeft: Schema.Number },
@@ -97,6 +101,7 @@ type H = Html.H<typeof NotesIndexMessage.Type>;
 
 interface Listing {
   readonly tag: string | null;
+  readonly search: string;
   readonly colors: TagColors;
   readonly now: DateTime.Utc | null;
   readonly openMenu: string | null;
@@ -107,6 +112,8 @@ interface LoadedNotes {
   readonly notes: ReadonlyArray<NoteSummary>;
   readonly more: Query.More<unknown>;
 }
+
+type ListResult = AsyncResult.AsyncResult<LoadedNotes, unknown>;
 
 const tipFor = (key: string, text: string, shown: string | null) => ({
   text,
@@ -226,8 +233,10 @@ const noteItem = (
     ),
 ];
 
-const listLabel = (tag: string | null) =>
-  tag === null ? t("allNotes") : t("headingTagged", { tag });
+const listLabel = ({ tag, search }: Listing) => {
+  if (search !== "") return t("matchingNotes", { search });
+  return tag === null ? t("allNotes") : t("headingTagged", { tag });
+};
 
 const rowHeight = 69;
 const rowsLeftToLoadMore = 30;
@@ -250,7 +259,7 @@ const noteList = (h: H, listing: Listing, { notes, more }: LoadedNotes) => {
     view: (list) =>
       list
         .list(
-          h.ul.attr("aria-label", listLabel(listing.tag)).class(sx(styles.list))
+          h.ul.attr("aria-label", listLabel(listing)).class(sx(styles.list))
         )
         .children(
           list.items.map((index) => {
@@ -296,18 +305,23 @@ const notesView = (
     .children(
       problem,
       loaded.notes.length === 0
-        ? emptyState(h, listing.tag)
+        ? emptyState(h, listing)
         : noteList(h, listing, loaded),
       loaded.more._tag !== "End" && moreNotes(h, loaded)
     );
 
-const emptyState = (h: H, tag: string | null) =>
+const emptyText = ({ tag, search }: Listing) => {
+  if (search !== "") return t("emptySearch", { search });
+  return tag === null ? t("empty") : t("emptyTagged", { tag });
+};
+
+const emptyState = (h: H, listing: Listing) =>
   h.p
     .key("empty")
     .ref(EmptyState)
     .attr("tabindex", "-1")
     .class(sx(styles.muted, styles.emptyState))
-    .children(tag === null ? t("empty") : t("emptyTagged", { tag }));
+    .children(emptyText(listing));
 
 const listSkeleton = (h: H) =>
   Loading(h, {
@@ -359,11 +373,18 @@ const loadFailure = (h: H, waiting: boolean) =>
       retryButton(h, "primary", waiting)
     );
 
-const notesState = (
-  h: H,
-  listing: Listing,
-  result: AsyncResult.AsyncResult<LoadedNotes, unknown>
-) =>
+// The last search's notes stay on screen while the next search loads.
+const isLastSearch = (result: ListResult) =>
+  AsyncResult.isSuccess(result) &&
+  result.waiting &&
+  result.value.more._tag === "Loading";
+
+const lastSearch = (h: H, listing: Listing, { notes }: LoadedNotes) =>
+  notes.length === 0
+    ? listSkeleton(h)
+    : notesView(h, listing, { notes, more: { _tag: "End" } }, false);
+
+const notesState = (h: H, listing: Listing, result: ListResult) =>
   AsyncResult.match(result, {
     onInitial: () => listSkeleton(h),
     onFailure: ({ previousSuccess }) =>
@@ -377,8 +398,41 @@ const notesState = (
             refreshFailure(h, AsyncResult.isWaiting(result))
           ),
       }),
-    onSuccess: ({ value: loaded }) => notesView(h, listing, loaded, false),
+    onSuccess: ({ value: loaded }) =>
+      isLastSearch(result)
+        ? lastSearch(h, listing, loaded)
+        : notesView(h, listing, loaded, false),
   });
+
+const searchField = (h: H, search: string) =>
+  TextField(h, {
+    key: "search",
+    type: "search",
+    label: t("search"),
+    labelHidden: true,
+    placeholder: t("search"),
+    value: search,
+    error: null,
+    onUpdate: (text) => NotesIndexMessage.UpdatedSearch({ text }),
+  });
+
+const foundText = ({ notes, more }: LoadedNotes) =>
+  more._tag === "End"
+    ? t("found", { count: notes.length })
+    : t("foundMany", { count: notesPageSize });
+
+// Tells screen readers what a search found.
+const searchStatus = (h: H, search: string, result: ListResult) =>
+  h.p
+    .key("found")
+    .attr("role", "status")
+    .class(sx(visuallyHidden.root))
+    .children(
+      search !== "" &&
+        AsyncResult.isSuccess(result) &&
+        !result.waiting &&
+        foundText(result.value)
+    );
 
 interface HeaderState {
   readonly tag: string | null;
@@ -439,13 +493,20 @@ const hasMore = (
     ({ more }) => more._tag === "Available"
   );
 
-const isEmpty = (result: AsyncResult.AsyncResult<LoadedNotes, unknown>) =>
+const isEmpty = (result: ListResult) =>
+  !isLastSearch(result) &&
   Option.exists(AsyncResult.value(result), ({ notes }) => notes.length === 0);
+
+const setSearch = (text: string) =>
+  Router.patchSearch(AppRoute, AppRoute.Index(), {
+    q: text === "" ? undefined : text,
+  }).pipe(Command.asNoop);
 
 export const NotesIndexPageNoDeps = Html.component({
   name: "NotesIndexPage",
   props: Schema.Struct({
     tag: Schema.NullOr(Schema.String),
+    search: Schema.String,
     deleting: PendingDeletes,
     pins: PendingPins,
     creation: Schema.NullOr(Creation),
@@ -462,7 +523,11 @@ export const NotesIndexPageNoDeps = Html.component({
   queries: {
     notes: {
       query: ListNotes,
-      args: ({ props }) => (props.tag === null ? {} : { tag: props.tag }),
+      args: ({ props }) => ({
+        ...(props.tag !== null && { tag: props.tag }),
+        ...(props.search.trim() !== "" && { search: props.search.trim() }),
+      }),
+      debounce: "200 millis",
     },
     tags: { query: ListTags, args: () => ({}) },
   },
@@ -477,6 +542,7 @@ export const NotesIndexPageNoDeps = Html.component({
   update: {
     SubmittedNote: ($, { title }) =>
       $.emit(NotesIndexEvents.RequestedCreate({ title })),
+    UpdatedSearch: ($, { text }) => $.run(setSearch(text)),
     ClickedRetry: ($) =>
       AsyncResult.isWaiting($.queries.notes)
         ? $.model
@@ -538,6 +604,7 @@ export const NotesIndexPageNoDeps = Html.component({
     ),
   ],
   view: (h, { now, openMenu, tagMenuOpen, deletingTag, tip }) => {
+    const search = h.props.search.trim();
     const loaded = AsyncResult.map(h.queries.notes, ({ items, more }) => ({
       notes: withPendingPins(
         withoutPending(items, h.props.deleting),
@@ -556,7 +623,7 @@ export const NotesIndexPageNoDeps = Html.component({
       main: [
         pageHeader(h, {
           tag: h.props.tag,
-          empty: isEmpty(loaded),
+          empty: search === "" && isEmpty(loaded),
           colors: tagColors(h.queries.tags),
           menuOpen: tagMenuOpen,
           deleting: deletingTag,
@@ -570,17 +637,25 @@ export const NotesIndexPageNoDeps = Html.component({
               NotesIndexMessage.SubmittedNote({ title }),
           },
         }),
-        notesState(
-          h,
-          {
-            tag: h.props.tag,
-            colors: tagColors(h.queries.tags),
-            now,
-            openMenu,
-            tip,
-          },
-          loaded
-        ),
+        h.div
+          .key("list")
+          .class(sx(styles.notes))
+          .children(
+            searchField(h, h.props.search),
+            searchStatus(h, search, loaded),
+            notesState(
+              h,
+              {
+                tag: h.props.tag,
+                search,
+                colors: tagColors(h.queries.tags),
+                now,
+                openMenu,
+                tip,
+              },
+              loaded
+            )
+          ),
       ],
     });
   },

@@ -28,7 +28,10 @@ const scrollTo = async (page: Page, note: Seeded) => {
   await page.mouse.move(640, 400);
   await expect(async () => {
     await page.mouse.wheel(0, 600);
-    await expect(noteLink(page, note)).toBeInViewport({ timeout: 100 });
+    await expect(noteLink(page, note)).toBeInViewport({
+      ratio: 1,
+      timeout: 100,
+    });
   }).toPass({ intervals: [50] });
 };
 
