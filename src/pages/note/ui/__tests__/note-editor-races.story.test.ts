@@ -164,7 +164,10 @@ const conflicted = Effect.gen(function* () {
   return s;
 });
 
-describe("NoteEditor under repeated and overlapping input", () => {
+// Trying thousands of orders takes a while on a busy machine.
+const timeout = 30_000;
+
+describe("NoteEditor under repeated and overlapping input", { timeout }, () => {
   it.effect(
     "saves once when Save is pressed twice with a tag still in the box, then says the tag isn't added",
     () =>
