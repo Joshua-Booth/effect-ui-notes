@@ -19,6 +19,7 @@ export const en = {
   deleteTag: "Delete tag…",
   tagColorFailed: "Couldn't save the tag colour. Try again.",
   newNote: "New note",
+  newNoteTitle: "New note title",
   create: "Create note",
   createFailed:
     "Couldn't create the note. Check your connection, then try again.",

@@ -3,6 +3,7 @@ import { Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { NotebookText } from "lucide";
 
 import { TagDot } from "#entities/tag";
 
@@ -18,6 +19,7 @@ import {
   space,
 } from "#shared/tokens.stylex";
 import {
+  icon,
   Loading,
   Skeleton,
   skeleton,
@@ -72,24 +74,17 @@ const navLink = (
         options.mark !== undefined && styles.current
       )
     )
-    .children(h.span.class(sx(styles.label)).children(options.label));
-
-// Once any tag has a colour, a tag without one keeps the dot's space, so
-// every name in the column starts at the same place. The narrow strip runs
-// sideways, so there's nothing to line up there.
-const tagMarker = (h: H, color: string | null, indent: boolean) => {
-  if (color !== null) return TagDot(h, color, styles.dot);
-  return (
-    indent && h.span.attr("aria-hidden", "true").class(sx(styles.dotSpace))
-  );
-};
+    .children(
+      icon(h, NotebookText, styles.allIcon),
+      h.span.class(sx(styles.label)).children(options.label)
+    );
 
 const CurrentTag = Html.ref("TagNav.currentTag", "a");
 
 const tagAnchor = (h: H, tagMark: Mark) =>
   tagMark === undefined ? h.a : h.a.ref(CurrentTag);
 
-const tagLink = (h: H, tag: TagSummary, tagMark: Mark, indent: boolean) =>
+const tagLink = (h: H, tag: TagSummary, tagMark: Mark) =>
   tagAnchor(h, tagMark)
     .attr("href", AppRoute.Index.href({ search: { tag: tag.name } }))
     .attr("aria-current", tagMark)
@@ -100,7 +95,7 @@ const tagLink = (h: H, tag: TagSummary, tagMark: Mark, indent: boolean) =>
       h.span
         .class(sx(styles.name))
         .children(
-          tagMarker(h, tag.color, indent),
+          TagDot(h, tag.color, styles.dot),
           h.span
             .attr("aria-hidden", "true")
             .class(sx(styles.label))
@@ -118,21 +113,14 @@ const tagLink = (h: H, tag: TagSummary, tagMark: Mark, indent: boolean) =>
 const isCurrentTag = (current: Current, tag: TagSummary) =>
   typeof current === "object" && current.tag === tag.name;
 
-const tagItems = (h: H, tags: ReadonlyArray<TagSummary>, where: Where) => {
-  const indent = tags.some(({ color }) => color !== null);
-  return tags.map((tag) =>
+const tagItems = (h: H, tags: ReadonlyArray<TagSummary>, where: Where) =>
+  tags.map((tag) =>
     h.li
       .key(tag.name)
       .children(
-        tagLink(
-          h,
-          tag,
-          mark(isCurrentTag(where.current, tag), where.page),
-          indent
-        )
+        tagLink(h, tag, mark(isCurrentTag(where.current, tag), where.page))
       )
   );
-};
 
 const tagsSkeleton = (h: H) =>
   Loading(h, {
@@ -293,16 +281,15 @@ const styles = stylex.create({
     outlineOffset: `calc(-1 * ${focus.width})`,
   },
   current: {
-    backgroundColor: color.surfaceSubtle,
+    backgroundColor: color.overlayPressed,
     fontWeight: 600,
   },
-  dot: {
-    marginInlineEnd: space.sm,
+  allIcon: {
+    color: color.textMuted,
   },
-  dotSpace: {
-    display: { default: "inline-block", [narrow]: "none" },
-    width: 8,
-    marginInlineEnd: space.sm,
+  // Centred under the 16px icon of "All notes", so the names line up.
+  dot: {
+    marginInline: `${space.xs} ${space.md}`,
   },
   name: {
     overflow: "hidden",
@@ -311,6 +298,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
   },
   label: {
+    flexGrow: 1,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",

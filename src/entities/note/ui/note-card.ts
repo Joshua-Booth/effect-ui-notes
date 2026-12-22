@@ -12,6 +12,7 @@ import {
   focus,
   fontSize,
   lineHeight,
+  radius,
   space,
 } from "#shared/tokens.stylex";
 import { Skeleton, skeleton, states, sx, visuallyHidden } from "#shared/ui";
@@ -109,20 +110,30 @@ const edited = <M>(
   );
 };
 
-const details = <M, R>(
+const titleLine = <M>(
   h: Html.H<M>,
   note: NoteSummary,
-  now: DateTime.Utc | null,
+  now: DateTime.Utc | null
+) =>
+  h.span
+    .class(sx(styles.line, styles.titleLine))
+    .children(
+      h.span.class(sx(styles.title)).children(note.title),
+      edited(h, note, now)
+    );
+
+const excerptLine = <M, R>(
+  h: Html.H<M>,
+  note: NoteSummary,
   tags: View.Children<M, R>
 ) =>
   h.span
-    .class(sx(styles.details))
+    .class(sx(styles.line, styles.excerptLine))
     .children(
-      edited(h, note, now),
-      note.tags.length > 0 && h.span.class(sx(styles.tags)).children(...tags),
       h.span
         .class(sx(styles.excerpt))
-        .children(note.excerpt === "" ? t("noText") : note.excerpt)
+        .children(note.excerpt === "" ? t("noText") : note.excerpt),
+      note.tags.length > 0 && h.span.class(sx(styles.tags)).children(...tags)
     );
 
 const noteLink = <M, R>(
@@ -135,8 +146,8 @@ const noteLink = <M, R>(
     .class(sx(styles.link));
   const opened = onOpen === undefined ? link : link.on("click", onOpen);
   return (linkRef === undefined ? opened : opened.ref(linkRef)).children(
-    h.span.class(sx(styles.title)).children(note.title),
-    details(h, note, now, tags)
+    titleLine(h, note, now),
+    excerptLine(h, note, tags)
   );
 };
 
@@ -174,9 +185,9 @@ const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "center",
-    gap: space.sm,
-    paddingInlineEnd: space.sm,
-    borderRadius: "inherit",
+    gap: space.xs,
+    paddingInlineEnd: space.xs,
+    borderRadius: radius.md,
     backgroundColor: color.surface,
   },
   highlighted: {
@@ -188,7 +199,7 @@ const styles = stylex.create({
     gap: space.xxs,
     minWidth: 0,
     paddingBlock: space.md,
-    paddingInlineStart: space.lg,
+    paddingInline: space.md,
     borderRadius: "inherit",
     color: color.text,
     textDecoration: "none",
@@ -198,7 +209,22 @@ const styles = stylex.create({
     },
     outlineOffset: `calc(-1 * ${focus.width})`,
   },
+  line: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: space.lg,
+    minWidth: 0,
+  },
+  // Lining up two text sizes can make a line a fraction of a pixel taller.
+  titleLine: {
+    height: lineHeight.base,
+  },
+  excerptLine: {
+    height: lineHeight.sm,
+  },
   title: {
+    flexGrow: 1,
+    minWidth: 0,
     overflow: "hidden",
     fontSize: fontSize.base,
     fontWeight: 600,
@@ -206,16 +232,10 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  details: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.md,
-    minWidth: 0,
-    fontSize: fontSize.sm,
-    lineHeight: lineHeight.sm,
-  },
   edited: {
     flexShrink: 0,
+    fontSize: fontSize.sm,
+    lineHeight: lineHeight.sm,
     whiteSpace: "nowrap",
   },
   fresh: {
@@ -229,9 +249,12 @@ const styles = stylex.create({
     color: color.textMuted,
   },
   excerpt: {
+    flexGrow: 1,
     overflow: "hidden",
     minWidth: 0,
     color: color.textMuted,
+    fontSize: fontSize.sm,
+    lineHeight: lineHeight.sm,
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
@@ -239,7 +262,7 @@ const styles = stylex.create({
     display: "flex",
     flexShrink: 0,
     alignItems: "center",
-    gap: space.sm,
+    gap: space.md,
     minWidth: 0,
     maxWidth: "50%",
     color: color.textMuted,

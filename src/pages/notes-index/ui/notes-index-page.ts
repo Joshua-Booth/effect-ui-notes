@@ -12,7 +12,7 @@ import {
 } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
-import { Pin, PinOff, Trash2 } from "lucide";
+import { Pin, PinOff, Search, Trash2 } from "lucide";
 
 import { TagNav } from "#widgets/tag-nav";
 
@@ -33,7 +33,6 @@ import {
 import { AppNavigation, AppRoute } from "#shared/routes";
 import {
   color,
-  control,
   fontSize,
   lineHeight,
   radius,
@@ -154,9 +153,7 @@ const clock = Subscription.make(
 const groupHeading = (h: H, group: Group) =>
   h.h2
     .key("heading")
-    .class(
-      group === "pinned" ? sx(styles.groupHeading) : sx(visuallyHidden.root)
-    )
+    .class(sx(styles.groupHeading))
     .children(group === "pinned" ? t("pinned") : t("others"));
 
 const menuItems = (note: NoteSummary) => [
@@ -205,7 +202,7 @@ const neighbour = (items: ReadonlyArray<ListItem>, index: number) =>
 
 const noteItem = (
   h: H,
-  { note, heading, groupStart, groupEnd }: ListItem,
+  { note, heading }: ListItem,
   listing: Listing,
   focusAfter: string | null
 ) => [
@@ -213,13 +210,6 @@ const noteItem = (
   h.div
     .key("card")
     .attr("data-reorders", "")
-    .class(
-      sx(
-        styles.card,
-        groupStart && styles.groupStart,
-        groupEnd && styles.groupEnd
-      )
-    )
     .children(
       NoteCard(h, note, {
         listTag: listing.tag,
@@ -238,7 +228,7 @@ const listLabel = ({ tag, search }: Listing) => {
   return tag === null ? t("allNotes") : t("headingTagged", { tag });
 };
 
-const rowHeight = 69;
+const rowHeight = 68;
 const rowsLeftToLoadMore = 30;
 
 const noteList = (h: H, listing: Listing, { notes, more }: LoadedNotes) => {
@@ -327,20 +317,13 @@ const listSkeleton = (h: H) =>
   Loading(h, {
     label: t("loading"),
     shapes: [
-      h.div.class(sx(styles.list)).children(
-        [0, 1, 2].map((i) =>
-          h.div
-            .key(String(i))
-            .class(
-              sx(
-                styles.card,
-                i === 0 && styles.groupStart,
-                i === 2 && styles.groupEnd
-              )
-            )
-            .children(NoteCardSkeleton(h))
-        )
-      ),
+      h.div
+        .class(sx(styles.list))
+        .children(
+          [0, 1, 2].map((i) =>
+            h.div.key(String(i)).children(NoteCardSkeleton(h))
+          )
+        ),
     ],
   });
 
@@ -408,6 +391,7 @@ const searchField = (h: H, search: string) =>
   TextField(h, {
     key: "search",
     type: "search",
+    icon: Search,
     label: t("search"),
     labelHidden: true,
     placeholder: t("search"),
@@ -465,25 +449,30 @@ const deletePrompt = (h: H, tag: string) =>
     },
   });
 
-const pageHeader = (h: H, state: HeaderState) => {
+const titleRow = (h: H, state: HeaderState) => {
   const { tag } = state;
-  const managed = tag !== null && !state.empty;
   return h.div
+    .class(sx(styles.titleRow))
+    .children(
+      h.h1
+        .class(sx(styles.heading))
+        .children(tag === null ? t("heading") : t("headingTagged", { tag })),
+      tag !== null && !state.empty && tagMenu(h, tag, state)
+    );
+};
+
+const pageHeader = (h: H, search: string, state: HeaderState) =>
+  h.div
     .class(sx(styles.headerStack))
     .children(
       h.div
         .class(sx(styles.header))
-        .children(
-          h.h1
-            .class(sx(styles.heading))
-            .children(
-              tag === null ? t("heading") : t("headingTagged", { tag })
-            ),
-          managed && tagMenu(h, tag, state)
-        ),
-      managed && state.deleting && deletePrompt(h, tag)
+        .children(titleRow(h, state), searchField(h, search)),
+      state.tag !== null &&
+        !state.empty &&
+        state.deleting &&
+        deletePrompt(h, state.tag)
     );
-};
 
 const hasMore = (
   result: AsyncResult.AsyncResult<Pick<LoadedNotes, "more">, unknown>
@@ -621,7 +610,7 @@ export const NotesIndexPageNoDeps = Html.component({
         },
       }),
       main: [
-        pageHeader(h, {
+        pageHeader(h, h.props.search, {
           tag: h.props.tag,
           empty: search === "" && isEmpty(loaded),
           colors: tagColors(h.queries.tags),
@@ -641,7 +630,6 @@ export const NotesIndexPageNoDeps = Html.component({
           .key("list")
           .class(sx(styles.notes))
           .children(
-            searchField(h, h.props.search),
             searchStatus(h, search, loaded),
             notesState(
               h,
@@ -666,6 +654,7 @@ export const NotesIndexPage = NotesIndexPageNoDeps.pipe(
 );
 
 const narrowRow = "@container notes (max-width: 520px)";
+const narrowHeader = "@container header (max-width: 560px)";
 
 const styles = stylex.create({
   moreTags: {
@@ -689,16 +678,25 @@ const styles = stylex.create({
     maxWidth: "8rem",
   },
   headerStack: {
+    containerName: "header",
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
     gap: space.md,
   },
   header: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr) 240px",
+      [narrowHeader]: "minmax(0, 1fr)",
+    },
+    alignItems: "start",
+    gap: space.lg,
+  },
+  titleRow: {
     display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.sm,
-    minHeight: control.height,
+    alignItems: "center",
+    gap: space.xs,
   },
   heading: {
     minWidth: 0,
@@ -707,7 +705,7 @@ const styles = stylex.create({
     fontSize: fontSize.xl,
     fontWeight: 600,
     lineHeight: lineHeight.xl,
-    letterSpacing: "-0.01em",
+    letterSpacing: "-0.02em",
   },
   notes: {
     display: "flex",
@@ -716,7 +714,8 @@ const styles = stylex.create({
   },
   groupHeading: {
     margin: 0,
-    marginBottom: space.sm,
+    marginBottom: space.xs,
+    paddingInlineStart: space.md,
     color: color.textMuted,
     fontSize: fontSize.sm,
     fontWeight: 500,
@@ -728,27 +727,11 @@ const styles = stylex.create({
   list: {
     containerName: "notes",
     containerType: "inline-size",
-    margin: 0,
+    marginBlock: 0,
+    // Rows reach past the column, so their text lines up with the heading.
+    marginInline: `calc(-1 * ${space.md})`,
     padding: 0,
     listStyle: "none",
-  },
-  card: {
-    overflow: "hidden",
-    borderStyle: "solid",
-    borderColor: color.border,
-    borderTopWidth: 1,
-    borderInlineStartWidth: 1,
-    borderInlineEndWidth: 1,
-    borderBottomWidth: 0,
-  },
-  groupStart: {
-    borderStartStartRadius: radius.md,
-    borderStartEndRadius: radius.md,
-  },
-  groupEnd: {
-    borderBottomWidth: 1,
-    borderEndStartRadius: radius.md,
-    borderEndEndRadius: radius.md,
   },
   refreshFailure: {
     display: "flex",

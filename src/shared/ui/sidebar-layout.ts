@@ -4,6 +4,7 @@ import type { Html } from "effect/ui/html";
 import * as stylex from "@stylexjs/stylex";
 
 import { sidebarShell } from "./markers.stylex.ts";
+import { page } from "./page.ts";
 import { sx } from "./sx.ts";
 import { space } from "./tokens.stylex.ts";
 
@@ -24,7 +25,9 @@ export const SidebarLayout = <M, R>(
       .attr("id", sidebarId)
       .class(sx(styles.sidebar))
       .children(h.div.class(sx(styles.sidebarContent)).children(slots.sidebar)),
-    h.div.class(sx(styles.main)).children(...slots.main)
+    h.div
+      .class(sx(page.root, page.panel))
+      .children(h.div.class(sx(page.content)).children(...slots.main))
   );
 
 // Mobile first: on a narrow screen the sidebar is a row of tags above the
@@ -35,25 +38,27 @@ const styles = stylex.create({
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
       [wide]: {
-        default: "200px minmax(0, 1fr)",
+        default: "220px minmax(0, 1fr)",
         [stylex.when.ancestor('[data-sidebar="closed"]', sidebarShell)]:
           "0px minmax(0, 1fr)",
       },
     },
-    alignItems: "start",
+    gridTemplateRows: { default: "auto 1fr", [wide]: "1fr" },
     columnGap: {
-      default: space.xxl,
+      default: space.md,
       [stylex.when.ancestor('[data-sidebar="closed"]', sidebarShell)]: 0,
     },
-    rowGap: space.xl,
+    rowGap: space.sm,
     transitionProperty: "grid-template-columns, column-gap",
     transitionDuration: { default: "250ms", [reducedMotion]: "0s" },
     transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
   },
   sidebar: {
     position: { default: "static", [wide]: "sticky" },
-    top: space.xl,
+    top: space.md,
+    alignSelf: "start",
     minWidth: 0,
+    paddingInline: { default: space.md, [wide]: 0 },
     overflow: { default: "visible", [wide]: "clip" },
     overflowClipMargin: space.sm,
     opacity: {
@@ -77,17 +82,6 @@ const styles = stylex.create({
     viewTransitionName: "sidebar",
   },
   sidebarContent: {
-    width: { default: "auto", [wide]: 200 },
-  },
-  // As wide as it is beside the open sidebar, so hiding the sidebar moves the
-  // content to the middle without making its lines any longer.
-  main: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.xl,
-    justifySelf: "center",
-    width: "100%",
-    maxWidth: 752,
-    minWidth: 0,
+    width: { default: "auto", [wide]: 220 },
   },
 });

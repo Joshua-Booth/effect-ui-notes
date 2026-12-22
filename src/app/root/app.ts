@@ -207,7 +207,7 @@ const appHeader = (h: H, sidebar: Sidebar | null) =>
     .class(sx(styles.header))
     .children(
       h.div
-        .class(sx(styles.container, styles.headerInner))
+        .class(sx(styles.headerInner))
         .children(
           sidebar !== null && sidebarToggle(h, sidebar),
           h.a
@@ -491,12 +491,13 @@ export const App = AppDef.make({
     Head.titleTemplate((title) => t("titleTemplate", { title })),
     HtmlHead.lang(currentLocale()),
     HtmlHead.dir(currentDirection()),
+    HtmlHead.bodyClass(sx(page.frame) ?? []),
   ],
   view: (
     h,
     { route, creations, deletions, pins, sidebarOpen, sidebarTip, appleKeys }
   ) =>
-    h.div.class(sx(page.root, styles.shell)).children(
+    h.div.class(sx(styles.shell)).children(
       h.a
         .attr("href", "#main")
         .class(sx(styles.skipLink))
@@ -512,7 +513,7 @@ export const App = AppDef.make({
         .attr("id", "main")
         .attr("tabindex", "-1")
         .attr("data-sidebar", sidebarOpen ? undefined : "closed")
-        .class(sx(styles.container, styles.main, sidebarShell))
+        .class(sx(styles.main, sidebarShell))
         .children(
           routeView(h, route, {
             creations,
@@ -559,9 +560,14 @@ export const appProps = Effect.all([
   }))
 );
 
+const narrow = "@media (max-width: 720px)";
+
 const styles = stylex.create({
   shell: {
-    minHeight: "100vh",
+    display: "flex",
+    flexDirection: "column",
+    minHeight: "100dvh",
+    color: color.text,
   },
   skipLink: {
     position: "absolute",
@@ -581,27 +587,18 @@ const styles = stylex.create({
     },
     outlineOffset: 2,
   },
-  container: {
-    boxSizing: "border-box",
-    maxWidth: 1040,
-    marginInline: "auto",
-    paddingInline: space.xl,
-  },
   header: {
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: color.border,
     viewTransitionName: "app-header",
   },
   headerInner: {
     display: "flex",
     alignItems: "center",
-    gap: space.md,
+    gap: space.sm,
     minHeight: 52,
-    paddingBlock: space.xs,
+    paddingInline: { default: space.md, [narrow]: space.lg },
   },
   sidebarToggle: {
-    display: { default: "inline-flex", "@media (max-width: 720px)": "none" },
+    display: { default: "inline-flex", [narrow]: "none" },
   },
   brand: {
     flexShrink: 0,
@@ -616,7 +613,11 @@ const styles = stylex.create({
     outlineOffset: 2,
   },
   main: {
-    paddingBlock: space.xxl,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    flexGrow: 1,
+    paddingInline: { default: space.md, [narrow]: 0 },
+    paddingBottom: { default: space.md, [narrow]: 0 },
     outline: "none",
   },
 });

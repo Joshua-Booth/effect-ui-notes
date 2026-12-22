@@ -23,14 +23,13 @@ interface Axe {
 type Page = Parameters<Parameters<typeof test>[2]>[0]["page"];
 
 // Every page the app has, and what shows once each has loaded.
-const pagesOf = (
-  page: Page,
-  note: { id: string; title: string },
-  tag: string
-) => [
+const pagesOf = (page: Page, note: { id: string }, tag: string) => [
   {
     path: "/",
-    ready: page.getByRole("link", { name: new RegExp(`^${note.title} `) }),
+    ready: page
+      .getByRole("list", { name: "All notes" })
+      .getByRole("listitem")
+      .first(),
   },
   {
     path: `/?tag=${encodeURIComponent(tag)}`,

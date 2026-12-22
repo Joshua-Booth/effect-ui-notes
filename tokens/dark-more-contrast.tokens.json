@@ -3,6 +3,9 @@
   "color": {
     "$type": "color",
     "surface": {
+      "frame": {
+        "$value": "{palette.gray.1000}"
+      },
       "default": {
         "$value": "{palette.gray.1000}"
       }

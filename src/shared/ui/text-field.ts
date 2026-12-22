@@ -1,9 +1,11 @@
 import type { Component, Renderer, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import type { IconNode } from "lucide";
 
 import * as stylex from "@stylexjs/stylex";
 import { Field, Input } from "effect/ui/kit";
 
+import { icon } from "./icon.ts";
 import { shake } from "./shake.ts";
 import { sx } from "./sx.ts";
 import {
@@ -42,6 +44,7 @@ const fieldProps = (options: FieldOptions<unknown>) => ({
 interface TextFieldOptions<M> extends FieldOptions<M> {
   readonly placeholder?: string;
   readonly type?: "search";
+  readonly icon?: IconNode;
   readonly action?: View.Content<M>;
   readonly ref?: Renderer.Ref<HTMLInputElement>;
   readonly refusals?: number;
@@ -59,6 +62,8 @@ const textInput = <M>(
       sx(
         styles.control,
         styles.input,
+        options.type === "search" && styles.search,
+        options.icon !== undefined && styles.besideIcon,
         options.error !== null && styles.invalid,
         shake(options.refusals ?? 0)
       )
@@ -77,12 +82,26 @@ const textInput = <M>(
   });
 };
 
+const inputWithIcon = <M>(
+  h: Html.H<M>,
+  field: Component.Headless.Parts<typeof Field>,
+  options: TextFieldOptions<M>
+) =>
+  options.icon === undefined
+    ? textInput(h, field, options)
+    : h.div
+        .class(sx(styles.withIcon))
+        .children(
+          icon(h, options.icon, styles.icon),
+          textInput(h, field, options)
+        );
+
 export const TextField = <M>(h: Html.H<M>, options: TextFieldOptions<M>) =>
   Field(h, {
     key: options.key,
     props: fieldProps(options),
     view: (field) => {
-      const input = textInput(h, field, options);
+      const input = inputWithIcon(h, field, options);
 
       return field
         .root(h.div.class(sx(styles.root)))
@@ -151,6 +170,19 @@ const styles = stylex.create({
     gridTemplateColumns: "1fr auto",
     gap: space.sm,
   },
+  withIcon: {
+    position: "relative",
+  },
+  icon: {
+    position: "absolute",
+    top: `calc((${control.height} - 16px) / 2)`,
+    insetInlineStart: space.md,
+    color: color.textMuted,
+    pointerEvents: "none",
+  },
+  besideIcon: {
+    paddingInlineStart: `calc(${space.md} + 16px + ${space.sm})`,
+  },
   label: {
     fontSize: fontSize.sm,
     fontWeight: 500,
@@ -180,6 +212,10 @@ const styles = stylex.create({
   },
   input: {
     height: control.height,
+  },
+  search: {
+    borderColor: color.border,
+    backgroundColor: color.surfaceSubtle,
   },
   textarea: {
     minHeight: 280,

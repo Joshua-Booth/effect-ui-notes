@@ -9,12 +9,7 @@ const note = (id: string, pinned: boolean) =>
   makeSummary({ id, title: id, pinned });
 
 const shape = (notes: ReadonlyArray<ReturnType<typeof note>>) =>
-  listItems(notes).map(({ note, heading, groupStart, groupEnd }) => [
-    note.id,
-    heading,
-    groupStart,
-    groupEnd,
-  ]);
+  listItems(notes).map(({ note, heading }) => [note.id, heading]);
 
 describe("placeKey", () => {
   const before = makeSummary({ id: "a", title: "Before" });
@@ -39,23 +34,23 @@ describe("placeKey", () => {
 describe("listItems", () => {
   it("is one group with no heading when nothing is pinned", () => {
     expect(shape([note("a", false), note("b", false)])).toEqual([
-      ["a", null, true, false],
-      ["b", null, false, true],
+      ["a", null],
+      ["b", null],
     ]);
   });
 
   it("puts pinned notes first, keeping the server's order in each group", () => {
     expect(shape([note("a", true), note("b", false), note("c", true)])).toEqual(
       [
-        ["a", "pinned", true, false],
-        ["c", null, false, true],
-        ["b", "others", true, true],
+        ["a", "pinned"],
+        ["c", null],
+        ["b", "others"],
       ]
     );
   });
 
   it("has no others heading when every note is pinned", () => {
-    expect(shape([note("a", true)])).toEqual([["a", "pinned", true, true]]);
+    expect(shape([note("a", true)])).toEqual([["a", "pinned"]]);
   });
 
   it("is empty for no notes", () => {

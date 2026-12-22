@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Schema } from "effect";
 import { Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Plus } from "lucide";
 
 import { titleProblem, titleProblemText } from "#entities/note";
 
@@ -55,6 +56,9 @@ export const CreateNoteForm = Html.component({
         TextField(h, {
           key: "title",
           label: t("newNote"),
+          labelHidden: true,
+          placeholder: t("newNoteTitle"),
+          icon: Plus,
           value: model.title,
           error: model.submitted
             ? titleProblemText(titleProblem(model.title))

@@ -2,6 +2,7 @@ import type { Html } from "effect/ui/html";
 
 import * as stylex from "@stylexjs/stylex";
 
+import { color } from "#shared/tokens.stylex";
 import { sx } from "#shared/ui";
 
 type Extra = ReadonlyArray<stylex.StyleXStyles | false>;
@@ -16,13 +17,13 @@ type Extra = ReadonlyArray<stylex.StyleXStyles | false>;
 // line, and centring it in a flex row leaves it high.
 export const TagDot = <M>(
   h: Html.H<M>,
-  color: string | null,
+  tagColor: string | null,
   ...extra: Extra
 ) =>
   h.span
     .attr("aria-hidden", "true")
-    .class(sx(styles.dot, color === null && styles.empty, ...extra))
-    .style({ backgroundColor: color });
+    .class(sx(styles.dot, tagColor === null && styles.plain, ...extra))
+    .style({ backgroundColor: tagColor });
 
 const forcedColors = "@media (forced-colors: active)";
 
@@ -43,9 +44,9 @@ const styles = stylex.create({
     borderColor: "CanvasText",
     borderWidth: { default: 0, [forcedColors]: 1 },
   },
-  empty: {
-    backgroundColor: "transparent",
-    boxShadow:
-      "inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent)",
+  plain: {
+    backgroundColor: color.textMuted,
+    boxShadow: "none",
+    opacity: 0.6,
   },
 });

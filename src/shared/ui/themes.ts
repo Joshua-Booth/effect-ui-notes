@@ -13,8 +13,9 @@ const focusMoreContrast = stylex.createTheme(focus, {
 });
 
 const colorMoreContrast = stylex.createTheme(color, {
+  surfaceFrame: "light-dark(#f4f4f5, #000000)",
   surface: "light-dark(#ffffff, #000000)",
-  surfaceSubtle: "light-dark(#f4f4f5, #18181b)",
+  surfaceSubtle: "light-dark(#f4f4f5, #1f1f23)",
   surfaceWarning: "light-dark(#fffbeb, #1c1917)",
   surfaceEmphasis: "light-dark(#18181b, #fafafa)",
   overlayHover: "light-dark(#71717a1a, #71717a33)",

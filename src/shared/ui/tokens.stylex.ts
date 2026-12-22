@@ -12,15 +12,16 @@ export const space = stylex.defineVars({
 });
 
 export const radius = stylex.defineVars({
-  sm: "4px",
-  md: "6px",
+  sm: "6px",
+  md: "8px",
+  lg: "12px",
 });
 
 export const fontSize = stylex.defineVars({
   sm: "13px",
   base: "15px",
   lg: "18px",
-  xl: "24px",
+  xl: "28px",
 });
 
 export const control = stylex.defineVars({
@@ -36,16 +37,20 @@ export const lineHeight = stylex.defineVars({
   sm: "20px",
   base: "22px",
   lg: "26px",
-  xl: "32px",
+  xl: "36px",
   prose: "24px",
 });
 
 export const color = stylex.defineVars({
+  surfaceFrame: {
+    default: "light-dark(#f4f4f5, #0a0a0a)",
+    "@media (prefers-contrast: more)": "light-dark(#f4f4f5, #000000)",
+  },
   surface: {
-    default: "light-dark(#ffffff, #0a0a0a)",
+    default: "light-dark(#ffffff, #131316)",
     "@media (prefers-contrast: more)": "light-dark(#ffffff, #000000)",
   },
-  surfaceSubtle: "light-dark(#f4f4f5, #18181b)",
+  surfaceSubtle: "light-dark(#f4f4f5, #1f1f23)",
   surfaceWarning: "light-dark(#fffbeb, #1c1917)",
   surfaceEmphasis: "light-dark(#18181b, #fafafa)",
   overlayHover: "light-dark(#71717a1a, #71717a33)",
@@ -74,7 +79,7 @@ export const color = stylex.defineVars({
     "@media (prefers-contrast: more)": "light-dark(#71717a, #a1a1aa)",
   },
   borderControl: {
-    default: "#71717a",
+    default: "light-dark(#898992, #71717a)",
     "@media (prefers-contrast: more)": "light-dark(#0a0a0a, #d4d4d8)",
   },
   borderDanger: {

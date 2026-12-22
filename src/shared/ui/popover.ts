@@ -22,7 +22,7 @@ export const popover = stylex.create({
     padding: space.xs,
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: color.borderControl,
+    borderColor: color.border,
     borderRadius: radius.md,
     backgroundColor: color.surface,
     boxShadow: `0 8px 24px -6px ${color.shadowPopover}`,

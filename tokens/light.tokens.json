@@ -3,9 +3,13 @@
   "color": {
     "$type": "color",
     "surface": {
+      "frame": {
+        "$value": "{palette.gray.100}",
+        "$description": "Around the page panel: the header and the sidebar."
+      },
       "default": {
         "$value": "{palette.gray.0}",
-        "$description": "Page and field background."
+        "$description": "Page panel and field background."
       },
       "subtle": {
         "$value": "{palette.gray.100}",
@@ -91,6 +95,7 @@
             "minimum": 4.5,
             "moreContrastMinimum": 7,
             "against": [
+              "{color.surface.frame}",
               "{color.surface.default}",
               "{color.surface.subtle}",
               "{color.surface.warning}"
@@ -106,6 +111,7 @@
             "minimum": 4.5,
             "moreContrastMinimum": 7,
             "against": [
+              "{color.surface.frame}",
               "{color.surface.default}",
               "{color.surface.subtle}",
               "{color.surface.warning}"
@@ -121,6 +127,7 @@
             "minimum": 4.5,
             "moreContrastMinimum": 7,
             "against": [
+              "{color.surface.frame}",
               "{color.surface.default}",
               "{color.surface.subtle}",
               "{color.surface.warning}"
@@ -162,7 +169,7 @@
         }
       },
       "control": {
-        "$value": "{palette.gray.500}",
+        "$value": "{palette.gray.450}",
         "$description": "Edge of an input, which shows where to click or type.",
         "$extensions": {
           "nz.joshuabooth.contrast": {
@@ -199,6 +206,7 @@
         "nz.joshuabooth.contrast": {
           "minimum": 3,
           "against": [
+            "{color.surface.frame}",
             "{color.surface.default}",
             "{color.surface.subtle}",
             "{color.surface.warning}"

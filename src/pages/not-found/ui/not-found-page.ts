@@ -5,7 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { AppRoute } from "#shared/routes";
 import { fontSize, lineHeight, space } from "#shared/tokens.stylex";
-import { link, sx } from "#shared/ui";
+import { link, page, sx } from "#shared/ui";
 
 import { t } from "./copy.ts";
 
@@ -19,18 +19,20 @@ export const NotFoundPage = Html.component({
   head: () => [Head.title(t("heading"))],
   view: (h) =>
     h.section
-      .class(sx(styles.root))
+      .class(sx(page.root, page.panel))
       .children(
-        h.h1.class(sx(styles.heading)).children(t("heading")),
-        h.p.class(sx(styles.text)).children(t("text")),
-        link(h, AppRoute.Index.href()).children(t("backToAll"))
+        h.div
+          .class(sx(page.content, styles.content))
+          .children(
+            h.h1.class(sx(styles.heading)).children(t("heading")),
+            h.p.class(sx(styles.text)).children(t("text")),
+            link(h, AppRoute.Index.href()).children(t("backToAll"))
+          )
       ),
 });
 
 const styles = stylex.create({
-  root: {
-    display: "flex",
-    flexDirection: "column",
+  content: {
     alignItems: "flex-start",
     gap: space.md,
   },

@@ -2,11 +2,14 @@
   "color": {
     "$type": "color",
     "surface": {
-      "default": {
+      "frame": {
         "$value": "{palette.gray.950}"
       },
+      "default": {
+        "$value": "{palette.gray.925}"
+      },
       "subtle": {
-        "$value": "{palette.gray.900}"
+        "$value": "{palette.gray.875}"
       },
       "warning": {
         "$value": "{palette.stone.900}"

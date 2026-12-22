@@ -63,7 +63,7 @@ OnANote.test(
 );
 
 WithColours.test(
-  "puts a decorative dot before each coloured tag, keeping its name",
+  "puts a decorative dot in the tag's colour before its name, with the names lined up",
   async ({ canvas }) => {
     const colours = {
       travel: "rgb(37, 99, 235)",

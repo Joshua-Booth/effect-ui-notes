@@ -7,8 +7,6 @@ export type Group = "pinned" | "others";
 export interface ListItem {
   readonly note: NoteSummary;
   readonly heading: Group | null;
-  readonly groupStart: boolean;
-  readonly groupEnd: boolean;
 }
 
 // Changes when a note moves in the list. The list stays with the row at the top
@@ -23,8 +21,6 @@ const group = (
   notes.map((note, i) => ({
     note,
     heading: i === 0 ? heading : null,
-    groupStart: i === 0,
-    groupEnd: i === notes.length - 1,
   }));
 
 export const listItems = (
